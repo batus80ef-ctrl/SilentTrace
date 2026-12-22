@@ -1,0 +1,2974 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SilentTrace v9 // Taktiksel İzleme &amp; İnteraktif Sandbox Konsolu</title>
+  <style>
+    :root {
+      --bg-void: #040806;
+      --bg-panel: #08110c;
+      --bg-card: #0c1912;
+      --border: #163824;
+      --border-bright: #1f5c39;
+      --green: #00ff66;
+      --green-dim: #14994a;
+      --green-muted: #528064;
+      --text-main: #c8f7d6;
+      --red: #ff3b4e;
+      --yellow: #ffd13b;
+      --cyan: #00e5ff;
+      --orange: #ff8c1a;
+      --magenta: #e83cff;
+      --amber: #ff9f1c;
+      --cv-blue: #00b8ff;
+      --man-orange: #ff5722;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at 20% 20%, #09170f 0%, var(--bg-void) 70%);
+      color: var(--text-main);
+      font-family: "Consolas", "JetBrains Mono", "Cascadia Mono", "Courier New", monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 255, 102, 0.015) 0px,
+        rgba(0, 255, 102, 0.015) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 999;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: rgba(8, 17, 12, 0.94);
+      border-bottom: 1px solid var(--border-bright);
+      box-shadow: 0 0 20px rgba(0, 255, 102, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pulse-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: pulse 1.6s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .brand h1 {
+      font-size: 1rem;
+      letter-spacing: 0.1em;
+      color: var(--green);
+      text-transform: uppercase;
+    }
+
+    .brand .subtitle {
+      font-size: 0.72rem;
+      color: var(--green-muted);
+      letter-spacing: 0.05em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .source-badge {
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-card);
+      color: var(--green-muted);
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .source-badge.live {
+      border-color: var(--green);
+      background: rgba(0, 255, 102, 0.14);
+      color: var(--green);
+      font-weight: 700;
+      box-shadow: 0 0 10px rgba(0, 255, 102, 0.2);
+    }
+
+    .file-btn {
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.74rem;
+      padding: 5px 11px;
+      border: 1px solid var(--green-dim);
+      background: rgba(0, 255, 102, 0.08);
+      color: var(--green);
+      border-radius: 3px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .file-btn:hover {
+      background: rgba(0, 255, 102, 0.18);
+      box-shadow: 0 0 10px rgba(0, 255, 102, 0.2);
+    }
+
+    .file-btn.loaded {
+      border-color: var(--green);
+      background: var(--green);
+      color: var(--bg-void);
+      font-weight: 700;
+      box-shadow: 0 0 12px rgba(0, 255, 102, 0.35);
+    }
+
+    #jsonFileInput {
+      display: none;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      border: 1px solid var(--border-bright);
+      border-radius: 3px;
+      overflow: hidden;
+      background: var(--bg-card);
+    }
+
+    .mode-btn {
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border: none;
+      background: transparent;
+      color: var(--green-muted);
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .mode-btn:hover {
+      color: var(--text-main);
+    }
+
+    .mode-btn.active {
+      background: var(--green);
+      color: var(--bg-void);
+      box-shadow: 0 0 12px rgba(0, 255, 102, 0.35);
+    }
+
+    .mode-btn.sandbox.active {
+      background: var(--cyan);
+      color: var(--bg-void);
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.38);
+    }
+
+    .sandbox-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      background: rgba(0, 229, 255, 0.08);
+      border-radius: 3px;
+      font-size: 0.69rem;
+    }
+
+    .sandbox-bar.visible {
+      display: flex;
+    }
+
+    .sandbox-hint {
+      color: #9aefff;
+      line-height: 1.3;
+    }
+
+    .sandbox-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sbx-btn {
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 3px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-card);
+      color: var(--text-main);
+      transition: all 0.15s ease;
+    }
+
+    .sbx-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .sbx-btn.preset {
+      border-color: rgba(0, 255, 102, 0.5);
+      color: var(--green);
+      background: rgba(0, 255, 102, 0.1);
+    }
+
+    .sbx-btn.clutter {
+      border-color: rgba(232, 60, 255, 0.6);
+      color: #f3a8ff;
+      background: rgba(232, 60, 255, 0.12);
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(420px, 1fr) 405px;
+      gap: 14px;
+      padding: 14px 18px 18px;
+      max-width: 1680px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1100px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .map-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-bright);
+      border-radius: 4px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: inset 0 0 30px rgba(0, 255, 102, 0.04);
+    }
+
+    .map-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.71rem;
+      color: var(--green-muted);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-main);
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .swatch.line {
+      width: 13px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 79vh;
+      background: #030705;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    canvas#tacticalCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+    }
+
+    .card-title {
+      font-size: 0.71rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--green-dim);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .selector-group {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .target-tab {
+      flex: 1;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--green-muted);
+      border-radius: 3px;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .target-tab.active {
+      border-color: var(--green);
+      background: rgba(0, 255, 102, 0.16);
+      color: var(--green);
+      box-shadow: 0 0 8px rgba(0, 255, 102, 0.18);
+    }
+
+    .target-tab[data-target="2"].active {
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.15);
+      color: var(--cyan);
+      box-shadow: 0 0 8px rgba(0, 229, 255, 0.18);
+    }
+
+    .status-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 3px;
+      border: 1px solid var(--green);
+      background: rgba(0, 255, 102, 0.1);
+      margin-bottom: 7px;
+    }
+
+    .status-banner.low-conf {
+      border-color: var(--amber);
+      background: rgba(255, 159, 28, 0.12);
+    }
+
+    .status-label {
+      font-size: 0.66rem;
+      color: var(--green-muted);
+    }
+
+    .status-value {
+      font-size: 0.94rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--green);
+      text-shadow: 0 0 8px rgba(0, 255, 102, 0.45);
+    }
+
+    .imm-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-bright);
+      border-radius: 3px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+    }
+
+    .imm-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.7rem;
+      margin-bottom: 5px;
+    }
+
+    .imm-mode-pill {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 2px;
+      background: rgba(0, 184, 255, 0.18);
+      border: 1px solid var(--cv-blue);
+      color: var(--cv-blue);
+    }
+
+    .imm-mode-pill.maneuver {
+      background: rgba(255, 87, 34, 0.22);
+      border-color: var(--man-orange);
+      color: #ff8a65;
+      box-shadow: 0 0 8px rgba(255, 87, 34, 0.35);
+    }
+
+    .imm-bar-track {
+      width: 100%;
+      height: 12px;
+      background: #050c08;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .imm-bar-cv {
+      height: 100%;
+      background: linear-gradient(90deg, #00b8ff, #00ff66);
+      transition: width 0.2s ease;
+    }
+
+    .imm-bar-man {
+      height: 100%;
+      background: linear-gradient(90deg, #ff8c1a, #ff3b4e);
+      transition: width 0.2s ease;
+    }
+
+    .imm-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      margin-top: 4px;
+    }
+
+    .threat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .threat-class-name {
+      font-size: 0.94rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--green);
+    }
+
+    .threat-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--orange);
+      background: rgba(255, 140, 26, 0.2);
+      color: #ffb86c;
+      white-space: nowrap;
+    }
+
+    .threat-badge.high {
+      border-color: var(--red);
+      background: rgba(255, 59, 78, 0.24);
+      color: #ff8a95;
+      box-shadow: 0 0 10px rgba(255, 59, 78, 0.35);
+    }
+
+    .threat-badge.low {
+      border-color: var(--magenta);
+      background: rgba(232, 60, 255, 0.16);
+      color: #f3a8ff;
+    }
+
+    .conf-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .conf-track {
+      flex: 1;
+      height: 10px;
+      background: #050c08;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .conf-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #14994a, #00ff66);
+      transition: width 0.2s ease;
+    }
+
+    .conf-pct {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--green);
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .threat-rationale {
+      font-size: 0.68rem;
+      color: var(--green-muted);
+      line-height: 1.35;
+    }
+
+    .fcs-status-pill {
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      border: 1px solid rgba(0, 229, 255, 0.55);
+      background: rgba(0, 229, 255, 0.14);
+      color: var(--cyan);
+    }
+
+    .fcs-status-pill.out-of-range {
+      border-color: var(--red);
+      background: rgba(255, 59, 78, 0.18);
+      color: #ff9ca6;
+    }
+
+    .clutter-banner, .fault-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 3px;
+      font-size: 0.7rem;
+      margin-bottom: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .clutter-banner {
+      border: 1px solid rgba(232, 60, 255, 0.38);
+      background: rgba(232, 60, 255, 0.08);
+    }
+
+    .clutter-banner.alerting {
+      border-color: var(--magenta);
+      background: rgba(232, 60, 255, 0.22);
+      box-shadow: 0 0 14px rgba(232, 60, 255, 0.35);
+    }
+
+    .clutter-banner .c-label { color: #e8b3ff; }
+    .clutter-banner .c-val { font-weight: 700; color: var(--magenta); }
+
+    .fault-banner {
+      border: 1px solid rgba(0, 255, 102, 0.25);
+      background: rgba(0, 255, 102, 0.05);
+      margin-bottom: 8px;
+    }
+
+    .fault-banner .f-label { color: var(--green-muted); }
+    .fault-banner .f-val { font-weight: 700; color: var(--green); }
+
+    .fault-banner.offline {
+      border-color: var(--red);
+      background: rgba(255, 59, 78, 0.18);
+      box-shadow: 0 0 14px rgba(255, 59, 78, 0.3);
+    }
+
+    .fault-banner.offline .f-label { color: #ff9ca6; font-weight: 700; }
+    .fault-banner.offline .f-val { color: var(--red); }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .metric {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 6px 8px;
+    }
+
+    .metric .label {
+      font-size: 0.63rem;
+      color: var(--green-muted);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .metric .val {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .metric .val.green { color: var(--green); }
+    .metric .val.yellow { color: var(--yellow); }
+    .metric .val.cyan { color: var(--cyan); }
+    .metric .val.orange { color: var(--orange); }
+
+    .coord-readout {
+      font-size: 0.71rem;
+      line-height: 1.48;
+      color: var(--text-main);
+    }
+
+    .coord-readout span {
+      display: inline-block;
+      min-width: 112px;
+      color: var(--green-muted);
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 7px;
+      margin-bottom: 7px;
+    }
+
+    button.ctrl-btn {
+      flex: 1;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 6px 8px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-card);
+      color: var(--green);
+      border-radius: 3px;
+      transition: all 0.14s ease;
+    }
+
+    button.ctrl-btn:hover {
+      background: rgba(0, 255, 102, 0.14);
+      border-color: var(--green);
+    }
+
+    button.ctrl-btn.primary {
+      background: rgba(0, 255, 102, 0.16);
+      border-color: var(--green);
+    }
+
+    .speed-group {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .speed-btn {
+      flex: 1;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.71rem;
+      padding: 4px;
+      background: var(--bg-card);
+      color: var(--green-muted);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+    }
+
+    .speed-btn.active {
+      color: var(--bg-void);
+      background: var(--green);
+      border-color: var(--green);
+      font-weight: 700;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 6px;
+      font-size: 0.69rem;
+      color: var(--green-muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.71rem;
+      margin-top: 6px;
+      color: var(--text-main);
+    }
+
+    .toggle-row input {
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+
+    canvas#zoomCanvas {
+      width: 100%;
+      height: 160px;
+      display: block;
+      background: #030705;
+      border: 1px solid var(--border-bright);
+      border-radius: 3px;
+    }
+
+    canvas#errorChart {
+      width: 100%;
+      height: 112px;
+      display: block;
+      background: #040906;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="pulse-dot"></div>
+      <div>
+        <h1>SILENTTRACE v9 // TAKTİKSEL İZLEME, FCS &amp; İNTERAKTİF SANDBOX</h1>
+        <div class="subtitle">AKUSTİK/SİSMİK İMZA | 2-MODELLİ IMM | ÖNLEME &amp; LEAD ANGLE | CANLI WAYPOINT &amp; SABOTAJ</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="mode-switch" role="group" aria-label="Çalışma Modu">
+        <button id="modePlaybackBtn" class="mode-btn active" type="button">KAYITLI C++ SİMÜLASYONU</button>
+        <button id="modeSandboxBtn" class="mode-btn sandbox" type="button">CANLI SANDBOX MODU</button>
+      </div>
+      <span id="dataSourceBadge" class="source-badge">VERİ YÜKLENİYOR...</span>
+      <label id="jsonFileLabel" for="jsonFileInput" class="file-btn">simulation_data.json Yükle</label>
+      <input id="jsonFileInput" type="file" accept=".json" />
+    </div>
+  </header>
+
+  <main>
+    <section class="map-panel">
+      <div class="map-toolbar">
+        <div class="legend">
+          <span class="legend-item"><span class="swatch line" style="background: var(--green);"></span>#1 İHA (IMM)</span>
+          <span class="legend-item"><span class="swatch" style="background: var(--red);"></span>#1 Gerçek</span>
+          <span class="legend-item"><span class="swatch line" style="background: var(--cyan);"></span>#2 Zırhlı (IMM)</span>
+          <span class="legend-item"><span class="swatch" style="background: var(--orange);"></span>#2 Gerçek</span>
+          <span class="legend-item"><span class="swatch line" style="background: #b8b8d0;"></span>Std KF (Tek Mod)</span>
+          <span class="legend-item"><strong style="color: #ffe066;">⊕</strong>Önleme P<sub>int</sub></span>
+          <span class="legend-item"><strong style="color: var(--magenta);">×</strong>Clutter Reddi</span>
+        </div>
+        <span id="cursorCoords">İMLEÇ: -- , -- m</span>
+      </div>
+
+      <div id="sandboxBar" class="sandbox-bar">
+        <div class="sandbox-hint">
+          <strong>CANLI SANDBOX:</strong> Sol Tık: Waypoint Ekle &nbsp;|&nbsp; Sensöre (S0-S5) Tık: Sabotaj &nbsp;|&nbsp; Shift+Tık: Clutter
+        </div>
+        <div class="sandbox-actions">
+          <button id="sbxPresetBtn" class="sbx-btn preset" type="button">➰ S-Manevrası Testi</button>
+          <button id="sbxClutterBtn" class="sbx-btn clutter" type="button">⚡ Sahte Sinyal Enjekte Et</button>
+          <button id="sbxRepairBtn" class="sbx-btn" type="button">🔧 Sensörleri Onar</button>
+          <button id="sbxClearBtn" class="sbx-btn" type="button">↺ Temizle</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="dropZone">
+        <canvas id="tacticalCanvas"></canvas>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card">
+        <div class="card-title">
+          <span>HEDEF SEÇİMİ &amp; IMM TELEMETRİ</span>
+          <span id="stepCounter">ADIM 0 / 20</span>
+        </div>
+
+        <div class="selector-group">
+          <button class="target-tab active" data-target="all">Tümü</button>
+          <button class="target-tab" data-target="1">#1 İHA</button>
+          <button class="target-tab" data-target="2">#2 Zırhlı</button>
+        </div>
+
+        <div id="statusBanner" class="status-banner">
+          <div>
+            <div class="status-label">TAKİP DURUMU</div>
+            <div id="lockStatus" class="status-value">KİLİTLENDİ</div>
+          </div>
+          <div style="text-align: right;">
+            <div class="status-label">ZAMAN</div>
+            <div id="timeDisplay" class="status-value">0.0 s</div>
+          </div>
+        </div>
+
+        <div class="imm-box">
+          <div class="imm-header">
+            <span id="immTitle" style="color: var(--text-main); font-weight: 700;">IMM MODEL OLASILIKLARI (#1 İHA)</span>
+            <span id="immModePill" class="imm-mode-pill">DÜZ UÇUŞ</span>
+          </div>
+          <div class="imm-bar-track">
+            <div id="immBarCv" class="imm-bar-cv" style="width: 85%;"></div>
+            <div id="immBarMan" class="imm-bar-man" style="width: 15%;"></div>
+          </div>
+          <div class="imm-labels">
+            <span id="immCvText" style="color: var(--cv-blue);">CV (Düz Uçuş) %85</span>
+            <span id="immManText" style="color: #ff8a65;">MANEVRA %15</span>
+          </div>
+        </div>
+
+        <div id="clutterBanner" class="clutter-banner">
+          <span class="c-label">Validation Gate (Sahte Sinyal)</span>
+          <span id="rejectedCountVal" class="c-val">0 / 4</span>
+        </div>
+
+        <div id="faultBanner" class="fault-banner">
+          <span id="faultLabel" class="f-label">Sensör Ağı Durumu</span>
+          <span id="faultCountVal" class="f-val">6 / 6 AKTİF</span>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="metric">
+            <div id="lblMetric1" class="label">Anlık IMM vs Std KF</div>
+            <div id="valMetric1" class="val green">-- / -- m</div>
+          </div>
+          <div class="metric">
+            <div id="lblMetric2" class="label">Genel IMM vs Std RMSE</div>
+            <div id="valMetric2" class="val cyan">-- / -- m</div>
+          </div>
+          <div class="metric">
+            <div id="lblMetric3" class="label">Manevra (t=8-14) RMSE</div>
+            <div id="valMetric3" class="val orange">-- / -- m</div>
+          </div>
+          <div class="metric">
+            <div id="lblMetric4" class="label">Manevra İyileştirme</div>
+            <div id="valMetric4" class="val green">-- %</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span id="threatPanelTitle">OTOMATİK TEHDİT SINIFLANDIRMA</span>
+          <span id="threatTargetTag" style="color: var(--green);">#1 İHA</span>
+        </div>
+        <div class="threat-header">
+          <span id="threatClassText" class="threat-class-name">LOW_ALT_UAV</span>
+          <span id="threatLevelBadge" class="threat-badge high">YÜKSEK TEHDİT</span>
+        </div>
+        <div class="conf-row">
+          <div class="conf-track">
+            <div id="threatConfBar" class="conf-fill" style="width: 99%;"></div>
+          </div>
+          <span id="threatConfPct" class="conf-pct">%99.0</span>
+        </div>
+        <div id="threatRationaleText" class="threat-rationale">Akustik/Sismik imza analiz ediliyor...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>ATIŞ KONTROL (FCS)</span>
+          <span id="fcsStatusBadge" class="fcs-status-pill">HAZIR</span>
+        </div>
+        <div class="telemetry-grid">
+          <div class="metric">
+            <div class="label">Birincil Hedef</div>
+            <div id="fcsPrimaryVal" class="val green">#1 İHA</div>
+          </div>
+          <div class="metric">
+            <div class="label">Kesişim Süresi (TTI)</div>
+            <div id="fcsTtiVal" class="val cyan">-- s</div>
+          </div>
+          <div class="metric">
+            <div class="label">Azimut / Lead Açısı</div>
+            <div id="fcsAzimuthVal" class="val orange">--° / --°</div>
+          </div>
+          <div class="metric">
+            <div class="label">Kesişim (P_int)</div>
+            <div id="fcsCoordVal" class="val">-- , -- m</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span id="coordPanelTitle">KOORDİNAT VE HIZ (#1 İHA)</span>
+          <span id="gdopReadout">GDOP: -- m</span>
+        </div>
+        <div class="coord-readout">
+          <div><span>Gerçek (X, Y):</span> <strong id="trueCoordText" style="color: var(--red);">--</strong></div>
+          <div><span>Standart KF:</span> <strong id="stdKfCoordText" style="color: #b8b8d0;">--</strong></div>
+          <div><span>IMM Tahmini:</span> <strong id="immCoordText" style="color: var(--green);">--</strong></div>
+          <div><span>IMM Hız (vx, vy):</span> <strong id="velText" style="color: var(--cyan);">--</strong></div>
+        </div>
+      </div>
+
+      <div class="card" id="zoomCard">
+        <div class="card-title">
+          <span id="zoomTitle">YAKIN TAKİP (100x100 m) — #1 İHA</span>
+          <span style="font-size: 0.62rem; color: var(--green-muted);">20 m IZGARA</span>
+        </div>
+        <canvas id="zoomCanvas"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>HATA GRAFİĞİ (m)</span>
+          <span id="chartLegendText" style="font-size: 0.62rem; color: var(--green-muted);">STD KF | IMM</span>
+        </div>
+        <canvas id="errorChart"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>SİMÜLASYON KONTROLÜ</span>
+          <span id="speedReadout">1.0x</span>
+        </div>
+
+        <div class="controls-row">
+          <button id="playPauseBtn" class="ctrl-btn primary">⏸ DURAKLAT</button>
+          <button id="resetBtn" class="ctrl-btn">↺ SIFIRLA</button>
+          <button id="prevBtn" class="ctrl-btn">◀</button>
+          <button id="nextBtn" class="ctrl-btn">▶</button>
+        </div>
+
+        <div class="speed-group">
+          <button class="speed-btn" data-speed="0.5">0.5x</button>
+          <button class="speed-btn active" data-speed="1">1x</button>
+          <button class="speed-btn" data-speed="2">2x</button>
+          <button class="speed-btn" data-speed="4">4x</button>
+        </div>
+
+        <div class="slider-row">
+          <label for="timelineSlider">Zaman Çizelgesi</label>
+          <input id="timelineSlider" type="range" min="0" max="19" step="1" value="0" />
+        </div>
+
+        <label class="toggle-row">
+          <span>Standart KF Rotasını Göster (Karşılaştırma)</span>
+          <input id="showStdKfToggle" type="checkbox" checked />
+        </label>
+
+        <label class="toggle-row">
+          <span>GDOP Isı Haritası (Hassasiyet)</span>
+          <input id="gdopHeatmapToggle" type="checkbox" checked />
+        </label>
+
+        <label class="toggle-row">
+          <span>Önleme Çözümü (Fire Control)</span>
+          <input id="fireControlToggle" type="checkbox" checked />
+        </label>
+
+        <label class="toggle-row">
+          <span>Mikroskopik Yakın Takip (100x100 m)</span>
+          <input id="zoomInsetToggle" type="checkbox" checked />
+        </label>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const FALLBACK_DATA = {"field":{"width":10000.0,"height":10000.0,"dt":1.0,"totalSteps":20,"validationGateMeters":150.0,"faultTimeSeconds":12.0},"targets":[{"id":1,"type":"LOW_ALT_UAV","initialPosition":{"x":2800.0,"y":3600.0},"initialVelocity":{"vx":75.0,"vy":55.0}},{"id":2,"type":"ARMORED_VEHICLE","initialPosition":{"x":7600.0,"y":7200.0},"initialVelocity":{"vx":-45.0,"vy":-30.0}}],"sensors":[{"id":0,"type":"ACOUSTIC","x":1000.0,"y":1000.0,"waveSpeed":343.0,"noiseStdDev":0.015},{"id":1,"type":"ACOUSTIC","x":9000.0,"y":1000.0,"waveSpeed":343.0,"noiseStdDev":0.015},{"id":2,"type":"ACOUSTIC","x":9000.0,"y":9000.0,"waveSpeed":343.0,"noiseStdDev":0.015},{"id":3,"type":"ACOUSTIC","x":1000.0,"y":9000.0,"waveSpeed":343.0,"noiseStdDev":0.015},{"id":4,"type":"SEISMIC","x":3500.0,"y":5000.0,"waveSpeed":1500.0,"noiseStdDev":0.004},{"id":5,"type":"SEISMIC","x":6500.0,"y":5000.0,"waveSpeed":1500.0,"noiseStdDev":0.004}],"battery":{"x":5000.0,"y":1800.0,"speed":260.0,"range":8500.0},"summary":{"totalSteps":20,"rejectedFalseAlarms":4,"faultEvent":"SENSOR_OFFLINE: S4","faultTimeSeconds":12.0,"targets":[{"id":1,"type":"LOW_ALT_UAV","rawMeanError":3.2771,"rawRmse":3.671,"stdKfMeanError":25.3737,"stdKfMaxError":77.2468,"stdKfRmse":36.3602,"immMeanError":3.1242,"immMaxError":5.3145,"immRmse":3.37,"maneuverStdKfRmse":54.3702,"maneuverImmRmse":3.0132,"overallImmImprovementPct":90.7317,"maneuverImmImprovementPct":94.4579,"classificationAccuracyPct":100.0,"meanClassificationConfidence":98.8786,"finalClassifiedType":"LOW_ALT_UAV","lockedCount":20,"finalVelocity":{"vx":55.2229,"vy":-74.8521}},{"id":2,"type":"ARMORED_VEHICLE","rawMeanError":4.3877,"rawRmse":5.4967,"stdKfMeanError":11.3589,"stdKfMaxError":35.4883,"stdKfRmse":15.6722,"immMeanError":4.2672,"immMaxError":14.2291,"immRmse":5.5087,"maneuverStdKfRmse":23.0544,"maneuverImmRmse":6.7715,"overallImmImprovementPct":64.8503,"maneuverImmImprovementPct":70.6282,"classificationAccuracyPct":100.0,"meanClassificationConfidence":98.5711,"finalClassifiedType":"ARMORED_VEHICLE","lockedCount":20,"finalVelocity":{"vx":-9.2443,"vy":-56.0183}}]},"frames":[{"t":1.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":2875.0,"y":3655.0},"rawPos":{"x":2871.889,"y":3656.1852},"stdKfPos":{"x":2871.889,"y":3656.1852},"immPos":{"x":2871.889,"y":3656.1852},"immVel":{"vx":0.0,"vy":0.0},"rawError":3.3291,"stdKfError":3.3291,"immError":3.3291,"imm_mu_cv":0.85,"imm_mu_maneuver":0.15,"active_mode":"DUZ_UCUS","acousticEnergy":0.8524,"seismicEnergy":0.1103,"classified_type":"LOW_ALT_UAV","classification_confidence":89.0,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%89) + hız bekleniyor","iterations":5,"gdopMeters":3.8391,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":10.8611,"intercept_x":2871.889,"intercept_y":3656.1852,"azimuth_deg":311.0957,"lead_angle_deg":0.0,"priority_score":154.708,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7555.0,"y":7170.0},"rawPos":{"x":7550.7049,"y":7173.3286},"stdKfPos":{"x":7550.7049,"y":7173.3286},"immPos":{"x":7550.7049,"y":7173.3286},"immVel":{"vx":0.0,"vy":0.0},"rawError":5.4339,"stdKfError":5.4339,"immError":5.4339,"imm_mu_cv":0.85,"imm_mu_maneuver":0.15,"active_mode":"DUZ_UCUS","acousticEnergy":0.2295,"seismicEnergy":0.8676,"classified_type":"ARMORED_VEHICLE","classification_confidence":86.5419,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%79) + hız bekleniyor","iterations":5,"gdopMeters":4.1602,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":22.8769,"intercept_x":7550.7049,"intercept_y":7173.3286,"azimuth_deg":25.3936,"lead_angle_deg":0.0,"priority_score":84.3305,"is_primary":false}}],"rejectedSignals":[]},{"t":2.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":2950.0,"y":3710.0},"rawPos":{"x":2947.3034,"y":3711.5008},"stdKfPos":{"x":2947.2552,"y":3711.4654},"immPos":{"x":2947.2552,"y":3711.4655},"immVel":{"vx":75.4024,"vy":55.3069},"rawError":3.0861,"stdKfError":3.1115,"immError":3.1115,"imm_mu_cv":0.7882,"imm_mu_maneuver":0.2118,"active_mode":"DUZ_UCUS","acousticEnergy":0.8647,"seismicEnergy":0.1371,"classified_type":"LOW_ALT_UAV","classification_confidence":99.4323,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%86) + 93.5 m/s hız","iterations":5,"gdopMeters":3.7964,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":10.7581,"intercept_x":3758.4428,"intercept_y":4306.4629,"azimuth_deg":333.6488,"lead_angle_deg":20.6899,"priority_score":155.0527,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7510.0,"y":7140.0},"rawPos":{"x":7502.9686,"y":7148.5797},"stdKfPos":{"x":7503.005,"y":7148.5985},"immPos":{"x":7503.0049,"y":7148.5985},"immVel":{"vx":-47.6854,"vy":-24.7226},"rawError":11.0928,"stdKfError":11.0844,"immError":11.0845,"imm_mu_cv":0.7878,"imm_mu_maneuver":0.2122,"active_mode":"DUZ_UCUS","acousticEnergy":0.1871,"seismicEnergy":0.8554,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.433,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%82) + 53.7 m/s hız","iterations":5,"gdopMeters":4.1419,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":19.6491,"intercept_x":6566.0295,"intercept_y":6662.8223,"azimuth_deg":17.8507,"lead_angle_deg":-7.2277,"priority_score":86.2354,"is_primary":false}}],"rejectedSignals":[]},{"t":3.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3025.0,"y":3765.0},"rawPos":{"x":3022.0878,"y":3769.4266},"stdKfPos":{"x":3022.1665,"y":3768.9853},"immPos":{"x":3022.1608,"y":3769.0411},"immVel":{"vx":75.0223,"vy":56.8949},"rawError":5.2986,"stdKfError":4.8899,"immError":4.9388,"imm_mu_cv":0.8984,"imm_mu_maneuver":0.1016,"active_mode":"DUZ_UCUS","acousticEnergy":0.8076,"seismicEnergy":0.2124,"classified_type":"LOW_ALT_UAV","classification_confidence":99.1244,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%79) + 94.2 m/s hız","iterations":5,"gdopMeters":3.7529,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":10.9134,"intercept_x":3840.9127,"intercept_y":4389.9607,"azimuth_deg":335.89,"lead_angle_deg":21.0177,"priority_score":154.8866,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7465.0,"y":7110.0},"rawPos":{"x":7463.1699,"y":7113.1293},"stdKfPos":{"x":7461.8798,"y":7114.9021},"immPos":{"x":7462.0235,"y":7114.7008},"immVel":{"vx":-42.8287,"vy":-31.3588},"rawError":3.6251,"stdKfError":5.8108,"immError":5.5639,"imm_mu_cv":0.7783,"imm_mu_maneuver":0.2217,"active_mode":"DUZ_UCUS","acousticEnergy":0.2179,"seismicEnergy":0.8415,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.3603,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%79) + 53.1 m/s hız","iterations":5,"gdopMeters":4.1224,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":19.1925,"intercept_x":6640.0338,"intercept_y":6512.846,"azimuth_deg":19.1875,"lead_angle_deg":-5.6683,"priority_score":86.6556,"is_primary":false}}],"rejectedSignals":[]},{"t":4.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3100.0,"y":3820.0},"rawPos":{"x":3102.5096,"y":3816.9752},"stdKfPos":{"x":3100.9882,"y":3819.4666},"immPos":{"x":3101.2084,"y":3819.1358},"immVel":{"vx":77.4243,"vy":52.7742},"rawError":3.9304,"stdKfError":1.123,"immError":1.4856,"imm_mu_cv":0.9112,"imm_mu_maneuver":0.0888,"active_mode":"DUZ_UCUS","acousticEnergy":0.8178,"seismicEnergy":0.0802,"classified_type":"LOW_ALT_UAV","classification_confidence":99.5,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%91) + 93.7 m/s hız","iterations":5,"gdopMeters":3.7054,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":10.7612,"intercept_x":3934.3893,"intercept_y":4387.0512,"azimuth_deg":337.6132,"lead_angle_deg":20.8538,"priority_score":155.3246,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7420.0,"y":7080.0},"rawPos":{"x":7418.3381,"y":7082.688},"stdKfPos":{"x":7418.2873,"y":7083.2979},"immPos":{"x":7418.401,"y":7083.0636},"immVel":{"vx":-43.5607,"vy":-31.1349},"rawError":3.1603,"stdKfError":3.7162,"immError":3.4558,"imm_mu_cv":0.8868,"imm_mu_maneuver":0.1132,"active_mode":"DUZ_UCUS","acousticEnergy":0.2089,"seismicEnergy":0.8668,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.385,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%81) + 53.5 m/s hız","iterations":5,"gdopMeters":4.1028,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":19.0456,"intercept_x":6588.7585,"intercept_y":6490.0794,"azimuth_deg":18.7137,"lead_angle_deg":-5.8829,"priority_score":86.8751,"is_primary":false}}],"rejectedSignals":[]},{"t":5.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3175.0,"y":3875.0},"rawPos":{"x":3177.4652,"y":3873.433},"stdKfPos":{"x":3177.5647,"y":3873.4039},"immPos":{"x":3177.689,"y":3873.2036},"immVel":{"vx":76.76,"vy":53.7628},"rawError":2.9211,"stdKfError":3.0208,"immError":3.2339,"imm_mu_cv":0.9692,"imm_mu_maneuver":0.0308,"active_mode":"DUZ_UCUS","acousticEnergy":0.8667,"seismicEnergy":0.1603,"classified_type":"LOW_ALT_UAV","classification_confidence":99.3628,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%84) + 93.7 m/s hız","iterations":5,"gdopMeters":3.6587,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":10.9085,"intercept_x":4015.0232,"intercept_y":4459.6739,"azimuth_deg":339.6785,"lead_angle_deg":20.9934,"priority_score":155.1533,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7375.0,"y":7050.0},"rawPos":{"x":7372.5227,"y":7051.5785},"stdKfPos":{"x":7373.3334,"y":7051.9385},"immPos":{"x":7373.2874,"y":7051.7328},"immVel":{"vx":-44.296,"vy":-31.2008},"rawError":2.9374,"stdKfError":2.5564,"immError":2.4363,"imm_mu_cv":0.9277,"imm_mu_maneuver":0.0723,"active_mode":"DUZ_UCUS","acousticEnergy":0.26,"seismicEnergy":0.8911,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.2106,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%77) + 54.2 m/s hız","iterations":5,"gdopMeters":4.0827,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":18.8821,"intercept_x":6536.8834,"intercept_y":6462.5938,"azimuth_deg":18.2432,"lead_angle_deg":-6.0752,"priority_score":87.1097,"is_primary":false}}],"rejectedSignals":[]},{"t":6.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3250.0,"y":3930.0},"rawPos":{"x":3252.3124,"y":3928.8817},"stdKfPos":{"x":3253.1544,"y":3928.1973},"immPos":{"x":3253.1119,"y":3928.18},"immVel":{"vx":76.2017,"vy":54.2655},"rawError":2.5686,"stdKfError":3.6332,"immError":3.605,"imm_mu_cv":0.9718,"imm_mu_maneuver":0.0282,"active_mode":"DUZ_UCUS","acousticEnergy":0.8546,"seismicEnergy":0.1407,"classified_type":"LOW_ALT_UAV","classification_confidence":99.4166,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%86) + 93.5 m/s hız","iterations":5,"gdopMeters":3.61,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":11.0542,"intercept_x":4095.4612,"intercept_y":4528.0421,"azimuth_deg":341.656,"lead_angle_deg":21.0364,"priority_score":154.9528,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7330.0,"y":7020.0},"rawPos":{"x":7332.1677,"y":7016.4658},"stdKfPos":{"x":7330.8413,"y":7018.4717},"immPos":{"x":7331.0243,"y":7017.9964},"immVel":{"vx":-43.3011,"vy":-32.3537},"rawError":4.146,"stdKfError":1.7445,"immError":2.2502,"imm_mu_cv":0.935,"imm_mu_maneuver":0.065,"active_mode":"DUZ_UCUS","acousticEnergy":0.2281,"seismicEnergy":0.8932,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.3222,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%80) + 54.1 m/s hız","iterations":5,"gdopMeters":4.0627,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":18.6847,"intercept_x":6521.9544,"intercept_y":6413.4749,"azimuth_deg":18.2574,"lead_angle_deg":-5.8143,"priority_score":87.3739,"is_primary":false}}],"rejectedSignals":[]},{"t":7.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3325.0,"y":3985.0},"rawPos":{"x":3325.242,"y":3984.847},"stdKfPos":{"x":3327.2328,"y":3983.695},"immPos":{"x":3326.931,"y":3983.8824},"immVel":{"vx":75.2449,"vy":54.8453},"rawError":0.2863,"stdKfError":2.5862,"immError":2.2311,"imm_mu_cv":0.9683,"imm_mu_maneuver":0.0317,"active_mode":"DUZ_UCUS","acousticEnergy":0.8376,"seismicEnergy":0.1305,"classified_type":"LOW_ALT_UAV","classification_confidence":99.4322,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%87) + 93.1 m/s hız","iterations":5,"gdopMeters":3.56,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":11.2295,"intercept_x":4171.8924,"intercept_y":4599.7672,"azimuth_deg":343.523,"lead_angle_deg":20.9787,"priority_score":154.6673,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7285.0,"y":6990.0},"rawPos":{"x":7287.8628,"y":6987.7794},"stdKfPos":{"x":7287.5596,"y":6987.2435},"immPos":{"x":7287.7261,"y":6986.9809},"immVel":{"vx":-43.3957,"vy":-31.6811},"rawError":3.6231,"stdKfError":3.7616,"immError":4.0678,"imm_mu_cv":0.9512,"imm_mu_maneuver":0.0488,"active_mode":"DUZ_UCUS","acousticEnergy":0.2394,"seismicEnergy":0.8501,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.2668,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%78) + 53.7 m/s hız","iterations":5,"gdopMeters":4.0432,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":18.581,"intercept_x":6481.393,"intercept_y":6398.3156,"azimuth_deg":17.8569,"lead_angle_deg":-5.9431,"priority_score":87.5701,"is_primary":false}}],"rejectedSignals":[{"x":1790.0031,"y":5978.5416,"nearestTrackDistance":2520.6896,"status":"REDDEDİLEN_SAHTE_SINYAL","classified_type":"ARTILLERY_CLUTTER","classification_confidence":96.5,"threat_level":"DÜŞÜK"},{"x":7448.4272,"y":1893.7517,"nearestTrackDistance":4618.413,"status":"REDDEDİLEN_SAHTE_SINYAL","classified_type":"ARTILLERY_CLUTTER","classification_confidence":96.5,"threat_level":"DÜŞÜK"}]},{"t":8.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3411.6795,"y":4018.7145},"rawPos":{"x":3413.8301,"y":4015.9052},"stdKfPos":{"x":3408.4611,"y":4026.8404},"immPos":{"x":3412.9946,"y":4017.526},"immVel":{"vx":93.2052,"vy":19.8598},"rawError":3.538,"stdKfError":8.74,"immError":1.7725,"imm_mu_cv":0.0031,"imm_mu_maneuver":0.9969,"active_mode":"MANEVRA","acousticEnergy":0.8656,"seismicEnergy":0.1327,"classified_type":"LOW_ALT_UAV","classification_confidence":99.5,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%87) + 95.3 m/s hız + aktif manevra","iterations":5,"gdopMeters":3.5023,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":9.6364,"intercept_x":4311.1548,"intercept_y":4208.9028,"azimuth_deg":344.0417,"lead_angle_deg":19.6317,"priority_score":157.9795,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7240.0,"y":6960.0},"rawPos":{"x":7241.7031,"y":6959.8702},"stdKfPos":{"x":7242.9054,"y":6957.7024},"immPos":{"x":7242.8364,"y":6957.8447},"immVel":{"vx":-44.0415,"vy":-30.6441},"rawError":1.708,"stdKfError":3.7041,"immError":3.5624,"imm_mu_cv":0.9388,"imm_mu_maneuver":0.0612,"active_mode":"DUZ_UCUS","acousticEnergy":0.1991,"seismicEnergy":0.8451,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.3938,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%81) + 53.7 m/s hız","iterations":5,"gdopMeters":4.0232,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":18.4931,"intercept_x":6428.3737,"intercept_y":6391.1407,"azimuth_deg":17.2817,"lead_angle_deg":-6.2196,"priority_score":87.754,"is_primary":false}}],"rejectedSignals":[]},{"t":9.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3504.1314,"y":4028.8459},"rawPos":{"x":3507.2919,"y":4028.1952},"stdKfPos":{"x":3496.6959,"y":4052.7149},"immPos":{"x":3507.2511,"y":4028.6408},"immVel":{"vx":94.4635,"vy":9.1354},"rawError":3.2268,"stdKfError":25.0003,"immError":3.1264,"imm_mu_cv":0.2076,"imm_mu_maneuver":0.7924,"active_mode":"MANEVRA","acousticEnergy":0.8541,"seismicEnergy":0.154,"classified_type":"LOW_ALT_UAV","classification_confidence":99.5,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%85) + 94.9 m/s hız + aktif manevra","iterations":5,"gdopMeters":3.4468,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":9.212,"intercept_x":4377.4481,"intercept_y":4112.7958,"azimuth_deg":344.9344,"lead_angle_deg":18.7486,"priority_score":159.3447,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7195.0,"y":6930.0},"rawPos":{"x":7195.0581,"y":6927.8414},"stdKfPos":{"x":7197.1434,"y":6927.254},"immPos":{"x":7196.81,"y":6927.458},"immVel":{"vx":-44.7941,"vy":-30.6621},"rawError":2.1593,"stdKfError":3.4834,"immError":3.1206,"imm_mu_cv":0.946,"imm_mu_maneuver":0.054,"active_mode":"DUZ_UCUS","acousticEnergy":0.206,"seismicEnergy":0.8836,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.3701,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%81) + 54.3 m/s hız","iterations":5,"gdopMeters":4.0019,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":18.3379,"intercept_x":6375.3781,"intercept_y":6365.1791,"azimuth_deg":16.7663,"lead_angle_deg":-6.426,"priority_score":87.9927,"is_primary":false}}],"rejectedSignals":[]},{"t":10.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3596.0553,"y":4014.7038},"rawPos":{"x":3597.2852,"y":4013.9189},"stdKfPos":{"x":3587.5211,"y":4054.4655},"immPos":{"x":3597.5014,"y":4015.0314},"immVel":{"vx":89.0486,"vy":-19.5738},"rawError":1.459,"stdKfError":40.6673,"immError":1.4828,"imm_mu_cv":0.1074,"imm_mu_maneuver":0.8926,"active_mode":"MANEVRA","acousticEnergy":0.8449,"seismicEnergy":0.1365,"classified_type":"LOW_ALT_UAV","classification_confidence":99.5,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%86) + 91.2 m/s hız + aktif manevra","iterations":5,"gdopMeters":3.405,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":8.2971,"intercept_x":4336.3463,"intercept_y":3852.6254,"azimuth_deg":342.083,"lead_angle_deg":14.4239,"priority_score":162.2679,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7159.2979,"y":6889.3754},"rawPos":{"x":7162.6125,"y":6889.6504},"stdKfPos":{"x":7157.3936,"y":6893.2232},"immPos":{"x":7158.3036,"y":6892.5598},"immVel":{"vx":-40.9478,"vy":-33.1805},"rawError":3.326,"stdKfError":4.2933,"immError":3.336,"imm_mu_cv":0.8227,"imm_mu_maneuver":0.1773,"active_mode":"DUZ_UCUS","acousticEnergy":0.2261,"seismicEnergy":0.8921,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.3906,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%80) + 52.7 m/s hız","iterations":5,"gdopMeters":3.9828,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":18.1139,"intercept_x":6416.5777,"intercept_y":6291.5305,"azimuth_deg":17.5047,"lead_angle_deg":-5.4633,"priority_score":88.2888,"is_primary":false}}],"rejectedSignals":[]},{"t":11.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,4,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3681.1867,"y":3977.2518},"rawPos":{"x":3685.9787,"y":3974.6004},"stdKfPos":{"x":3678.8858,"y":4028.972},"immPos":{"x":3685.9837,"y":3975.473},"immVel":{"vx":88.4561,"vy":-44.0869},"rawError":5.4766,"stdKfError":51.7713,"immError":5.1163,"imm_mu_cv":0.1527,"imm_mu_maneuver":0.8473,"active_mode":"MANEVRA","acousticEnergy":0.8526,"seismicEnergy":0.1302,"classified_type":"LOW_ALT_UAV","classification_confidence":99.5,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%87) + 98.8 m/s hız + aktif manevra","iterations":5,"gdopMeters":3.3796,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":7.5187,"intercept_x":4351.0566,"intercept_y":3643.9984,"azimuth_deg":340.6119,"lead_angle_deg":11.7445,"priority_score":165.4008,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7135.3268,"y":6840.8946},"rawPos":{"x":7131.0814,"y":6846.7662},"stdKfPos":{"x":7122.281,"y":6854.494},"immPos":{"x":7129.98,"y":6848.0011},"immVel":{"vx":-30.1331,"vy":-43.6291},"rawError":7.2456,"stdKfError":18.8451,"immError":8.8933,"imm_mu_cv":0.1246,"imm_mu_maneuver":0.8754,"active_mode":"MANEVRA","acousticEnergy":0.1995,"seismicEnergy":0.8981,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.191,"threat_level":"YÜKSEK","classification_rationale":"Güçlü sismik (%82) + 53.0 m/s hız + aktif manevra","iterations":5,"gdopMeters":3.9629,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":17.5784,"intercept_x":6600.2871,"intercept_y":6081.0695,"azimuth_deg":20.496,"lead_angle_deg":-2.3811,"priority_score":133.8444,"is_primary":false}}],"rejectedSignals":[]},{"t":12.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":["SENSOR_OFFLINE: S4"],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3753.724,"y":3919.0425},"rawPos":{"x":3752.8237,"y":3920.6986},"stdKfPos":{"x":3760.094,"y":3988.7899},"immPos":{"x":3754.1381,"y":3921.2862},"immVel":{"vx":62.3802,"vy":-56.4645},"rawError":1.885,"stdKfError":70.0377,"immError":2.2816,"imm_mu_cv":0.1118,"imm_mu_maneuver":0.8882,"active_mode":"MANEVRA","acousticEnergy":0.8657,"seismicEnergy":0.1498,"classified_type":"LOW_ALT_UAV","classification_confidence":99.2886,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%85) + 84.1 m/s hız + aktif manevra","iterations":5,"gdopMeters":3.8913,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":7.2557,"intercept_x":4206.7496,"intercept_y":3511.5969,"azimuth_deg":335.1343,"lead_angle_deg":5.5607,"priority_score":167.0937,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7124.7202,"y":6787.8616},"rawPos":{"x":7118.0602,"y":6799.0294},"stdKfPos":{"x":7097.8209,"y":6811.0099},"immPos":{"x":7116.3581,"y":6799.3743},"immVel":{"vx":-13.3674,"vy":-48.2554},"rawError":13.0028,"stdKfError":35.4883,"immError":14.2291,"imm_mu_cv":0.1363,"imm_mu_maneuver":0.8637,"active_mode":"MANEVRA","acousticEnergy":0.195,"seismicEnergy":0.8635,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.3146,"threat_level":"YÜKSEK","classification_rationale":"Güçlü sismik (%82) + 50.1 m/s hız + aktif manevra","iterations":5,"gdopMeters":4.1891,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":17.537,"intercept_x":6881.9335,"intercept_y":5953.1199,"azimuth_deg":24.3771,"lead_angle_deg":1.4329,"priority_score":134.0213,"is_primary":false}}],"rejectedSignals":[]},{"t":13.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3808.724,"y":3844.0425},"rawPos":{"x":3812.3597,"y":3841.8686},"stdKfPos":{"x":3830.0679,"y":3918.282},"immPos":{"x":3812.5162,"y":3843.1226},"immVel":{"vx":58.0162,"vy":-82.8572},"rawError":4.236,"stdKfError":77.2468,"immError":3.9021,"imm_mu_cv":0.1281,"imm_mu_maneuver":0.8719,"active_mode":"MANEVRA","acousticEnergy":0.8203,"seismicEnergy":0.1484,"classified_type":"LOW_ALT_UAV","classification_confidence":99.5,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%85) + 101.1 m/s hız + aktif manevra","iterations":4,"gdopMeters":3.8937,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":6.5525,"intercept_x":4192.6659,"intercept_y":3300.2031,"azimuth_deg":331.7131,"lead_angle_deg":1.8787,"priority_score":170.7584,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7114.1136,"y":6734.8286},"rawPos":{"x":7115.4129,"y":6734.2578},"stdKfPos":{"x":7086.528,"y":6755.9131},"immPos":{"x":7114.268,"y":6735.9029},"immVel":{"vx":-1.9669,"vy":-63.9212},"rawError":1.4192,"stdKfError":34.7206,"immError":1.0854,"imm_mu_cv":0.1458,"imm_mu_maneuver":0.8542,"active_mode":"MANEVRA","acousticEnergy":0.2146,"seismicEnergy":0.9566,"classified_type":"ARMORED_VEHICLE","classification_confidence":97.01,"threat_level":"YÜKSEK","classification_rationale":"Güçlü sismik (%82) + 64.0 m/s hız + aktif manevra","iterations":5,"gdopMeters":4.1689,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":16.8603,"intercept_x":7081.1053,"intercept_y":5658.176,"azimuth_deg":28.3425,"lead_angle_deg":5.1549,"priority_score":134.7458,"is_primary":false}}],"rejectedSignals":[]},{"t":14.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3863.724,"y":3769.0425},"rawPos":{"x":3864.1693,"y":3768.4613},"stdKfPos":{"x":3888.5863,"y":3833.5934},"immPos":{"x":3864.6533,"y":3768.0577},"immVel":{"vx":51.6701,"vy":-73.8104},"rawError":0.7321,"stdKfError":69.1733,"immError":1.354,"imm_mu_cv":0.3935,"imm_mu_maneuver":0.6065,"active_mode":"MANEVRA","acousticEnergy":0.8703,"seismicEnergy":0.1454,"classified_type":"LOW_ALT_UAV","classification_confidence":99.4827,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%86) + 90.1 m/s hız + aktif manevra","iterations":4,"gdopMeters":3.8972,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":6.4984,"intercept_x":4200.4254,"intercept_y":3288.409,"azimuth_deg":331.7553,"lead_angle_deg":1.7354,"priority_score":171.975,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7103.507,"y":6681.7956},"rawPos":{"x":7103.4709,"y":6680.5626},"stdKfPos":{"x":7079.2811,"y":6698.2052},"immPos":{"x":7104.3257,"y":6679.7939},"immVel":{"vx":-9.6308,"vy":-56.2955},"rawError":1.2335,"stdKfError":29.2603,"immError":2.1626,"imm_mu_cv":0.4101,"imm_mu_maneuver":0.5899,"active_mode":"MANEVRA","acousticEnergy":0.1897,"seismicEnergy":0.9411,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.0693,"threat_level":"YÜKSEK","classification_rationale":"Güçlü sismik (%83) + 57.1 m/s hız + aktif manevra","iterations":5,"gdopMeters":4.1514,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":16.8619,"intercept_x":6941.932,"intercept_y":5730.5454,"azimuth_deg":26.2922,"lead_angle_deg":2.9649,"priority_score":134.9099,"is_primary":false}}],"rejectedSignals":[{"x":3407.988,"y":2732.2497,"nearestTrackDistance":1127.2815,"status":"REDDEDİLEN_SAHTE_SINYAL","classified_type":"ARTILLERY_CLUTTER","classification_confidence":96.5,"threat_level":"DÜŞÜK"},{"x":7894.3695,"y":4367.373,"nearestTrackDistance":2433.6911,"status":"REDDEDİLEN_SAHTE_SINYAL","classified_type":"ARTILLERY_CLUTTER","classification_confidence":96.5,"threat_level":"DÜŞÜK"}]},{"t":15.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3918.724,"y":3694.0425},"rawPos":{"x":3919.9608,"y":3697.6448},"stdKfPos":{"x":3942.0357,"y":3745.3236},"immPos":{"x":3919.652,"y":3697.0752},"immVel":{"vx":54.923,"vy":-71.7638},"rawError":3.8087,"stdKfError":56.3311,"immError":3.1715,"imm_mu_cv":0.7028,"imm_mu_maneuver":0.2972,"active_mode":"DUZ_UCUS","acousticEnergy":0.8181,"seismicEnergy":0.1519,"classified_type":"LOW_ALT_UAV","classification_confidence":99.2704,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%84) + 90.4 m/s hız","iterations":4,"gdopMeters":3.9007,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":6.2508,"intercept_x":4262.9676,"intercept_y":3248.4904,"azimuth_deg":333.0317,"lead_angle_deg":2.6924,"priority_score":174.0587,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7092.9004,"y":6628.7626},"rawPos":{"x":7094.6829,"y":6630.1598},"stdKfPos":{"x":7074.8318,"y":6641.3217},"immPos":{"x":7094.7661,"y":6629.0209},"immVel":{"vx":-9.3102,"vy":-52.0362},"rawError":2.2648,"stdKfError":22.0046,"immError":1.8836,"imm_mu_cv":0.6006,"imm_mu_maneuver":0.3994,"active_mode":"DUZ_UCUS","acousticEnergy":0.2107,"seismicEnergy":0.8798,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.418,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%81) + 52.9 m/s hız","iterations":5,"gdopMeters":4.1356,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":16.9168,"intercept_x":6937.2684,"intercept_y":5748.7367,"azimuth_deg":26.1328,"lead_angle_deg":2.6822,"priority_score":90.0167,"is_primary":false}}],"rejectedSignals":[]},{"t":16.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":3973.724,"y":3619.0425},"rawPos":{"x":3969.7391,"y":3623.0538},"stdKfPos":{"x":3990.4699,"y":3656.3775},"immPos":{"x":3970.648,"y":3623.3763},"immVel":{"vx":52.0836,"vy":-73.28},"rawError":5.6543,"stdKfError":40.9186,"immError":5.3145,"imm_mu_cv":0.8958,"imm_mu_maneuver":0.1042,"active_mode":"DUZ_UCUS","acousticEnergy":0.8281,"seismicEnergy":0.1857,"classified_type":"LOW_ALT_UAV","classification_confidence":99.1163,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%82) + 89.9 m/s hız","iterations":4,"gdopMeters":3.9063,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":5.9953,"intercept_x":4282.9048,"intercept_y":3184.0401,"azimuth_deg":332.6105,"lead_angle_deg":2.0566,"priority_score":176.3085,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7082.2938,"y":6575.7296},"rawPos":{"x":7079.032,"y":6576.2901},"stdKfPos":{"x":7068.0317,"y":6584.2346},"immPos":{"x":7080.4886,"y":6576.2148},"immVel":{"vx":-12.6644,"vy":-52.9553},"rawError":3.3095,"stdKfError":16.6055,"immError":1.8693,"imm_mu_cv":0.7705,"imm_mu_maneuver":0.2295,"active_mode":"DUZ_UCUS","acousticEnergy":0.1887,"seismicEnergy":0.9883,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.4683,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%84) + 54.4 m/s hız","iterations":5,"gdopMeters":4.1183,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":16.6214,"intercept_x":6869.988,"intercept_y":5696.0247,"azimuth_deg":25.6398,"lead_angle_deg":2.1021,"priority_score":90.4352,"is_primary":false}}],"rejectedSignals":[]},{"t":17.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":4028.724,"y":3544.0425},"rawPos":{"x":4024.2001,"y":3543.8984},"stdKfPos":{"x":4038.678,"y":3567.1162},"immPos":{"x":4023.8748,"y":3545.7371},"immVel":{"vx":52.8843,"vy":-75.5418},"rawError":4.5262,"stdKfError":25.1293,"immError":5.1368,"imm_mu_cv":0.9413,"imm_mu_maneuver":0.0587,"active_mode":"DUZ_UCUS","acousticEnergy":0.8298,"seismicEnergy":0.1129,"classified_type":"LOW_ALT_UAV","classification_confidence":99.4667,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%88) + 92.2 m/s hız","iterations":4,"gdopMeters":3.9132,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":5.6889,"intercept_x":4324.73,"intercept_y":3115.9846,"azimuth_deg":332.8363,"lead_angle_deg":2.048,"priority_score":179.0157,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7071.6872,"y":6522.6966},"rawPos":{"x":7069.5903,"y":6526.6693},"stdKfPos":{"x":7061.5768,"y":6529.4817},"immPos":{"x":7069.3088,"y":6525.6967},"immVel":{"vx":-11.5273,"vy":-51.5404},"rawError":4.4922,"stdKfError":12.1762,"immError":3.8285,"imm_mu_cv":0.8898,"imm_mu_maneuver":0.1102,"active_mode":"DUZ_UCUS","acousticEnergy":0.2234,"seismicEnergy":1.0066,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.4612,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%82) + 52.8 m/s hız","iterations":5,"gdopMeters":4.1033,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":16.5541,"intercept_x":6878.4846,"intercept_y":5672.4931,"azimuth_deg":25.8773,"lead_angle_deg":2.2294,"priority_score":90.653,"is_primary":false}}],"rejectedSignals":[]},{"t":18.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":4083.724,"y":3469.0425},"rawPos":{"x":4087.2131,"y":3463.8678},"stdKfPos":{"x":4091.6959,"y":3478.762},"immPos":{"x":4083.8086,"y":3465.9856},"immVel":{"vx":57.1174,"vy":-77.8224},"rawError":6.241,"stdKfError":12.5706,"immError":3.058,"imm_mu_cv":0.864,"imm_mu_maneuver":0.136,"active_mode":"DUZ_UCUS","acousticEnergy":0.821,"seismicEnergy":0.1621,"classified_type":"LOW_ALT_UAV","classification_confidence":99.3756,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%84) + 96.5 m/s hız","iterations":4,"gdopMeters":3.9204,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":5.3496,"intercept_x":4389.3613,"intercept_y":3049.6706,"azimuth_deg":333.958,"lead_angle_deg":2.7662,"priority_score":182.1797,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7061.0806,"y":6469.6635},"rawPos":{"x":7062.9028,"y":6467.5282},"stdKfPos":{"x":7056.1674,"y":6472.2809},"immPos":{"x":7061.1672,"y":6469.6724},"immVel":{"vx":-9.8431,"vy":-53.9626},"rawError":2.8072,"stdKfError":5.5669,"immError":0.0871,"imm_mu_cv":0.8997,"imm_mu_maneuver":0.1003,"active_mode":"DUZ_UCUS","acousticEnergy":0.2485,"seismicEnergy":0.9315,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.2427,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%79) + 54.9 m/s hız","iterations":5,"gdopMeters":4.0865,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":16.3064,"intercept_x":6900.6626,"intercept_y":5589.7399,"azimuth_deg":26.6351,"lead_angle_deg":2.8187,"priority_score":91.0459,"is_primary":false}}],"rejectedSignals":[]},{"t":19.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":4138.724,"y":3394.0425},"rawPos":{"x":4139.5754,"y":3391.6218},"stdKfPos":{"x":4143.7451,"y":3395.7615},"immPos":{"x":4139.4423,"y":3390.6867},"immVel":{"vx":55.7454,"vy":-76.3042},"rawError":2.566,"stdKfError":5.3072,"immError":3.4318,"imm_mu_cv":0.9648,"imm_mu_maneuver":0.0352,"active_mode":"DUZ_UCUS","acousticEnergy":0.8775,"seismicEnergy":0.0826,"classified_type":"LOW_ALT_UAV","classification_confidence":99.5,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%91) + 94.5 m/s hız","iterations":4,"gdopMeters":3.9285,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":5.1186,"intercept_x":4424.7827,"intercept_y":3000.1135,"azimuth_deg":334.3915,"lead_angle_deg":2.8048,"priority_score":184.8696,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7050.474,"y":6416.6305},"rawPos":{"x":7051.1505,"y":6416.8278},"stdKfPos":{"x":7048.7727,"y":6417.4247},"immPos":{"x":7051.0578,"y":6416.5986},"immVel":{"vx":-10.1456,"vy":-53.3203},"rawError":0.7047,"stdKfError":1.8775,"immError":0.5847,"imm_mu_cv":0.9461,"imm_mu_maneuver":0.0539,"active_mode":"DUZ_UCUS","acousticEnergy":0.1611,"seismicEnergy":0.8945,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.5,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%85) + 54.3 m/s hız","iterations":5,"gdopMeters":4.0717,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":16.1628,"intercept_x":6887.077,"intercept_y":5554.7943,"azimuth_deg":26.6831,"lead_angle_deg":2.7285,"priority_score":91.3464,"is_primary":false}}],"rejectedSignals":[]},{"t":20.0,"primaryTargetId":1,"activeSensorIds":[0,1,2,3,5],"events":[],"tracks":[{"id":1,"type":"LOW_ALT_UAV","truePos":{"x":4193.724,"y":3319.0425},"rawPos":{"x":4193.5658,"y":3319.7982},"stdKfPos":{"x":4196.0889,"y":3317.3872},"immPos":{"x":4194.0743,"y":3317.6853},"immVel":{"vx":55.2229,"vy":-74.8521},"rawError":0.7721,"stdKfError":2.8866,"immError":1.4017,"imm_mu_cv":0.9598,"imm_mu_maneuver":0.0402,"active_mode":"DUZ_UCUS","acousticEnergy":0.8612,"seismicEnergy":0.1717,"classified_type":"LOW_ALT_UAV","classification_confidence":99.3043,"threat_level":"YÜKSEK","classification_rationale":"Yüksek akustik (%83) + 93.0 m/s hız","iterations":4,"gdopMeters":3.9373,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":4.8867,"intercept_x":4463.9308,"intercept_y":2951.9074,"azimuth_deg":335.0439,"lead_angle_deg":3.0132,"priority_score":187.7061,"is_primary":true}},{"id":2,"type":"ARMORED_VEHICLE","truePos":{"x":7039.8674,"y":6363.5975},"rawPos":{"x":7043.8172,"y":6354.3436},"stdKfPos":{"x":7041.7521,"y":6358.9195},"immPos":{"x":7042.7069,"y":6357.8527},"immVel":{"vx":-9.2443,"vy":-56.0183},"rawError":10.0617,"stdKfError":5.0435,"immError":6.4083,"imm_mu_cv":0.9022,"imm_mu_maneuver":0.0978,"active_mode":"DUZ_UCUS","acousticEnergy":0.2344,"seismicEnergy":0.8592,"classified_type":"ARMORED_VEHICLE","classification_confidence":99.0719,"threat_level":"ORTA","classification_rationale":"Güçlü sismik (%79) + 56.8 m/s hız","iterations":5,"gdopMeters":4.055,"highConfidence":true,"status":"KİLİTLENDİ","intercept":{"valid":true,"status":"HAZIR","tti":15.8815,"intercept_x":6895.8934,"intercept_y":5468.201,"azimuth_deg":27.332,"lead_angle_deg":3.1913,"priority_score":91.795,"is_primary":false}}],"rejectedSignals":[]}]};
+
+    const TRACK_PALETTES = {
+      1: {
+        name: "#1 İHA",
+        trueColor: "#ff3b4e",
+        trueTrail: "rgba(255, 59, 78, 0.85)",
+        rawColor: "#ffd13b",
+        rawTrail: "rgba(255, 209, 59, 0.55)",
+        kfColor: "#00ff66",
+        kfGlow: "#00ff66",
+        stdColor: "rgba(200, 205, 225, 0.7)"
+      },
+      2: {
+        name: "#2 ZIRHLI",
+        trueColor: "#ff8c1a",
+        trueTrail: "rgba(255, 140, 26, 0.85)",
+        rawColor: "#ffc069",
+        rawTrail: "rgba(255, 192, 105, 0.55)",
+        kfColor: "#00e5ff",
+        kfGlow: "#00e5ff",
+        stdColor: "rgba(190, 210, 220, 0.65)"
+      }
+    };
+
+    const canvas = document.getElementById("tacticalCanvas");
+    const ctx = canvas.getContext("2d");
+    const zoomCanvas = document.getElementById("zoomCanvas");
+    const zoomCtx = zoomCanvas.getContext("2d");
+    const chartCanvas = document.getElementById("errorChart");
+    const chartCtx = chartCanvas.getContext("2d");
+
+    const state = {
+      mode: "playback", // "playback" | "sandbox"
+      recordedData: null,
+      recordedLabel: "YERLEŞİK VERİ",
+      recordedIsLive: false,
+      data: null,
+      selectedTarget: "all",
+      playhead: 0,
+      playing: true,
+      speed: 1.0,
+      lastTickMs: performance.now(),
+      waveClock: 0
+    };
+
+    const ui = {
+      modePlaybackBtn: document.getElementById("modePlaybackBtn"),
+      modeSandboxBtn: document.getElementById("modeSandboxBtn"),
+      sandboxBar: document.getElementById("sandboxBar"),
+      sbxPresetBtn: document.getElementById("sbxPresetBtn"),
+      sbxClutterBtn: document.getElementById("sbxClutterBtn"),
+      sbxRepairBtn: document.getElementById("sbxRepairBtn"),
+      sbxClearBtn: document.getElementById("sbxClearBtn"),
+      badge: document.getElementById("dataSourceBadge"),
+      fileInput: document.getElementById("jsonFileInput"),
+      fileLabel: document.getElementById("jsonFileLabel"),
+      dropZone: document.getElementById("dropZone"),
+      cursorCoords: document.getElementById("cursorCoords"),
+      statusBanner: document.getElementById("statusBanner"),
+      lockStatus: document.getElementById("lockStatus"),
+      timeDisplay: document.getElementById("timeDisplay"),
+      immTitle: document.getElementById("immTitle"),
+      immModePill: document.getElementById("immModePill"),
+      immBarCv: document.getElementById("immBarCv"),
+      immBarMan: document.getElementById("immBarMan"),
+      immCvText: document.getElementById("immCvText"),
+      immManText: document.getElementById("immManText"),
+      clutterBanner: document.getElementById("clutterBanner"),
+      rejectedCountVal: document.getElementById("rejectedCountVal"),
+      faultBanner: document.getElementById("faultBanner"),
+      faultLabel: document.getElementById("faultLabel"),
+      faultCountVal: document.getElementById("faultCountVal"),
+      threatTargetTag: document.getElementById("threatTargetTag"),
+      threatClassText: document.getElementById("threatClassText"),
+      threatLevelBadge: document.getElementById("threatLevelBadge"),
+      threatConfBar: document.getElementById("threatConfBar"),
+      threatConfPct: document.getElementById("threatConfPct"),
+      threatRationaleText: document.getElementById("threatRationaleText"),
+      lblMetric1: document.getElementById("lblMetric1"),
+      valMetric1: document.getElementById("valMetric1"),
+      lblMetric2: document.getElementById("lblMetric2"),
+      valMetric2: document.getElementById("valMetric2"),
+      lblMetric3: document.getElementById("lblMetric3"),
+      valMetric3: document.getElementById("valMetric3"),
+      lblMetric4: document.getElementById("lblMetric4"),
+      valMetric4: document.getElementById("valMetric4"),
+      coordPanelTitle: document.getElementById("coordPanelTitle"),
+      gdopReadout: document.getElementById("gdopReadout"),
+      trueCoordText: document.getElementById("trueCoordText"),
+      stdKfCoordText: document.getElementById("stdKfCoordText"),
+      immCoordText: document.getElementById("immCoordText"),
+      velText: document.getElementById("velText"),
+      stepCounter: document.getElementById("stepCounter"),
+      zoomCard: document.getElementById("zoomCard"),
+      zoomTitle: document.getElementById("zoomTitle"),
+      chartLegendText: document.getElementById("chartLegendText"),
+      playPauseBtn: document.getElementById("playPauseBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      prevBtn: document.getElementById("prevBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+      timelineSlider: document.getElementById("timelineSlider"),
+      speedReadout: document.getElementById("speedReadout"),
+      showStdKfToggle: document.getElementById("showStdKfToggle"),
+      gdopHeatmapToggle: document.getElementById("gdopHeatmapToggle"),
+      fireControlToggle: document.getElementById("fireControlToggle"),
+      zoomInsetToggle: document.getElementById("zoomInsetToggle"),
+      fcsStatusBadge: document.getElementById("fcsStatusBadge"),
+      fcsPrimaryVal: document.getElementById("fcsPrimaryVal"),
+      fcsTtiVal: document.getElementById("fcsTtiVal"),
+      fcsAzimuthVal: document.getElementById("fcsAzimuthVal"),
+      fcsCoordVal: document.getElementById("fcsCoordVal")
+    };
+
+    function setData(json, label, isLive) {
+      state.recordedData = json;
+      state.recordedLabel = label;
+      state.recordedIsLive = Boolean(isLive);
+      if (state.mode !== "playback") {
+        setMode("playback");
+        return;
+      }
+      state.data = json;
+      state.playhead = 0;
+      state.playing = true;
+      ui.timelineSlider.max = Math.max(0, json.frames.length - 1);
+      ui.timelineSlider.value = 0;
+      ui.badge.textContent = label;
+      ui.badge.classList.toggle("live", Boolean(isLive));
+      ui.fileLabel.classList.toggle("loaded", Boolean(isLive));
+      ui.fileLabel.textContent = isLive ? "✓ CANLI JSON YÜKLENDİ" : "simulation_data.json Yükle";
+      ui.playPauseBtn.textContent = "⏸ DURAKLAT";
+      gdopCache.key = "";
+      updateTelemetry();
+    }
+
+    async function loadInitialData() {
+      try {
+        const res = await fetch("./simulation_data.json", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        setData(json, "CANLI JSON YÜKLENDİ", true);
+      } catch (_) {
+        setData(FALLBACK_DATA, "YERLEŞİK VERİ", false);
+      }
+    }
+
+    ui.fileInput.addEventListener("change", (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          setData(JSON.parse(String(reader.result)), "CANLI JSON YÜKLENDİ", true);
+        } catch (err) {
+          alert("Geçersiz JSON dosyası: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    ui.dropZone.addEventListener("dragover", (e) => e.preventDefault());
+    ui.dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          setData(JSON.parse(String(reader.result)), "CANLI JSON YÜKLENDİ", true);
+        } catch (err) {
+          alert("Geçersiz JSON dosyası: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.querySelectorAll(".target-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".target-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.selectedTarget = btn.dataset.target;
+        updateTelemetry();
+      });
+    });
+
+    ui.playPauseBtn.addEventListener("click", () => {
+      state.playing = !state.playing;
+      ui.playPauseBtn.textContent = state.playing ? "⏸ DURAKLAT" : "▶ BAŞLAT";
+    });
+
+    ui.resetBtn.addEventListener("click", () => {
+      if (state.mode === "sandbox") {
+        sandbox.reset(false);
+        return;
+      }
+      state.playhead = 0;
+      ui.timelineSlider.value = 0;
+      updateTelemetry();
+    });
+
+    ui.prevBtn.addEventListener("click", () => {
+      if (!state.data || state.mode === "sandbox") return;
+      state.playing = false;
+      ui.playPauseBtn.textContent = "▶ BAŞLAT";
+      state.playhead = Math.max(0, Math.floor(state.playhead) - 1);
+      ui.timelineSlider.value = Math.round(state.playhead);
+      updateTelemetry();
+    });
+
+    ui.nextBtn.addEventListener("click", () => {
+      if (!state.data || state.mode === "sandbox") return;
+      state.playing = false;
+      ui.playPauseBtn.textContent = "▶ BAŞLAT";
+      state.playhead = Math.min(state.data.frames.length - 1, Math.floor(state.playhead) + 1);
+      ui.timelineSlider.value = Math.round(state.playhead);
+      updateTelemetry();
+    });
+
+    ui.timelineSlider.addEventListener("input", () => {
+      if (state.mode === "sandbox") return;
+      state.playing = false;
+      ui.playPauseBtn.textContent = "▶ BAŞLAT";
+      state.playhead = Number(ui.timelineSlider.value);
+      updateTelemetry();
+    });
+
+    document.querySelectorAll(".speed-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".speed-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.speed = Number(btn.dataset.speed);
+        ui.speedReadout.textContent = `${state.speed}x`;
+      });
+    });
+
+    ui.zoomInsetToggle.addEventListener("change", () => {
+      ui.zoomCard.style.display = ui.zoomInsetToggle.checked ? "block" : "none";
+    });
+
+    ui.showStdKfToggle.addEventListener("change", () => {
+      drawErrorChart(Math.floor(state.playhead));
+    });
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function getInterpolatedState() {
+      const frames = state.data.frames;
+      const maxIdx = frames.length - 1;
+      const idx = Math.max(0, Math.min(Math.floor(state.playhead), maxIdx));
+      const frac = idx >= maxIdx ? 0 : (state.playhead - idx);
+      const f0 = frames[idx];
+      const f1 = frames[Math.min(idx + 1, maxIdx)];
+
+      const tracks = f0.tracks.map((tr0, ti) => {
+        const tr1 = f1.tracks[ti] || tr0;
+        const imm0 = tr0.immPos || tr0.kfPos;
+        const imm1 = tr1.immPos || tr1.kfPos;
+        const std0 = tr0.stdKfPos || imm0;
+        const std1 = tr1.stdKfPos || imm1;
+        return {
+          id: tr0.id,
+          type: tr0.type,
+          raw: tr0,
+          truePos: { x: lerp(tr0.truePos.x, tr1.truePos.x, frac), y: lerp(tr0.truePos.y, tr1.truePos.y, frac) },
+          rawPos: tr0.rawPos,
+          stdKfPos: { x: lerp(std0.x, std1.x, frac), y: lerp(std0.y, std1.y, frac) },
+          immPos: { x: lerp(imm0.x, imm1.x, frac), y: lerp(imm0.y, imm1.y, frac) }
+        };
+      });
+
+      return {
+        index: idx,
+        t: lerp(f0.t, f1.t, frac),
+        tracks
+      };
+    }
+
+    function getRejectedStats(currentIdx, currentTime) {
+      const frames = state.data.frames;
+      let cumulative = 0;
+      let activeBurst = false;
+      for (let i = 0; i <= currentIdx; i++) {
+        const rejList = frames[i].rejectedSignals || [];
+        cumulative += rejList.length;
+        if (rejList.length > 0 && currentTime - frames[i].t <= 2.6) {
+          activeBurst = true;
+        }
+      }
+      return {
+        cumulative,
+        total: state.data.summary.rejectedFalseAlarms ?? cumulative,
+        activeBurst
+      };
+    }
+
+    function updateTelemetry() {
+      if (!state.data || state.data.frames.length === 0) return;
+      const frames = state.data.frames;
+      const interp = getInterpolatedState();
+      const summaryTargets = state.data.summary.targets;
+
+      const t1 = interp.tracks.find((tr) => tr.id === 1) || interp.tracks[0];
+      const t2 = interp.tracks.find((tr) => tr.id === 2) || interp.tracks[1] || t1;
+      const s1 = summaryTargets.find((s) => s.id === 1) || summaryTargets[0];
+      const s2 = summaryTargets.find((s) => s.id === 2) || summaryTargets[1] || s1;
+
+      ui.stepCounter.textContent = state.mode === "sandbox"
+        ? `CANLI ADIM ${sandbox.stepCount}`
+        : `ADIM ${interp.index + 1} / ${frames.length}`;
+      ui.timeDisplay.textContent = `${interp.t.toFixed(1)} s`;
+
+      const frameSensors = frames[interp.index].activeSensorIds || [];
+      const isDegraded = frameSensors.length < 4 || interp.tracks.some((tr) => tr.raw.status === "DEGRADED / NO_LOCK");
+      const allLocked = !isDegraded && interp.tracks.every((tr) => tr.raw.highConfidence);
+      ui.lockStatus.textContent = isDegraded ? "DEGRADED / NO_LOCK" : (allLocked ? "KİLİTLENDİ" : "DÜŞÜK GÜVEN");
+      ui.statusBanner.classList.toggle("low-conf", !allLocked);
+
+      // Focus target (when "all", track #1 UAV in detail/IMM bar)
+      const isSingleTargetMode = interp.tracks.length === 1;
+      const detailTrack = (!isSingleTargetMode && state.selectedTarget === "2") ? t2 : t1;
+      const detailSummary = (!isSingleTargetMode && state.selectedTarget === "2") ? s2 : s1;
+      const pal = TRACK_PALETTES[detailTrack.id] || TRACK_PALETTES[1];
+
+      // IMM Mode Probability Bar
+      const muCvPct = Math.round((detailTrack.raw.imm_mu_cv ?? 0.85) * 100);
+      const muManPct = 100 - muCvPct;
+      const isMan = (detailTrack.raw.imm_mu_maneuver ?? 0) > 0.55;
+      ui.immTitle.textContent = `IMM MODEL OLASILIKLARI (${pal.name})`;
+      ui.immBarCv.style.width = `${muCvPct}%`;
+      ui.immBarMan.style.width = `${muManPct}%`;
+      ui.immCvText.textContent = `CV (Düz Uçuş) %${muCvPct}`;
+      ui.immManText.textContent = `MANEVRA %${muManPct}`;
+      ui.immModePill.textContent = isMan ? "MANEVRA" : "DÜZ UÇUŞ";
+      ui.immModePill.classList.toggle("maneuver", isMan);
+
+      // Otomatik Tehdit Siniflandirma Karti
+      const cType = detailTrack.raw.classified_type || detailTrack.type || "LOW_ALT_UAV";
+      const cConf = detailTrack.raw.classification_confidence ?? 95.0;
+      const cLevel = detailTrack.raw.threat_level || "YÜKSEK";
+      const cRat = detailTrack.raw.classification_rationale || "Akustik/Sismik imza doğrulandı";
+
+      ui.threatTargetTag.textContent = pal.name;
+      ui.threatTargetTag.style.color = pal.kfColor;
+      ui.threatClassText.textContent = cType;
+      ui.threatClassText.style.color = pal.kfColor;
+      ui.threatConfBar.style.width = `${Math.min(100, Math.max(0, cConf)).toFixed(1)}%`;
+      ui.threatConfPct.textContent = `%${cConf.toFixed(1)}`;
+      ui.threatRationaleText.textContent = cRat;
+
+      ui.threatLevelBadge.textContent = `${cLevel} TEHDİT`;
+      ui.threatLevelBadge.classList.remove("high", "low");
+      if (cLevel === "YÜKSEK") {
+        ui.threatLevelBadge.classList.add("high");
+      } else if (cLevel === "DÜŞÜK") {
+        ui.threatLevelBadge.classList.add("low");
+      }
+
+      const rejStats = getRejectedStats(interp.index, interp.t);
+      ui.rejectedCountVal.textContent = `${rejStats.cumulative} / ${rejStats.total}`;
+      ui.clutterBanner.classList.toggle("alerting", rejStats.activeBurst);
+
+      const curFrame = frames[interp.index];
+      const activeIds = curFrame.activeSensorIds || state.data.sensors.map((s) => s.id);
+      const totalSensors = state.data.sensors.length;
+      const isFaultActive = activeIds.length < totalSensors;
+      ui.faultBanner.classList.toggle("offline", isFaultActive);
+      if (isFaultActive) {
+        const offlineIds = state.data.sensors
+          .filter((s) => !activeIds.includes(s.id))
+          .map((s) => `S${s.id}`)
+          .join(", ");
+        ui.faultLabel.textContent = `⚠ ${offlineIds} SENSÖR KAYBI - YEDEK MOD`;
+        ui.faultCountVal.textContent = `${activeIds.length} / ${totalSensors}`;
+      } else {
+        ui.faultLabel.textContent = "Sensör Ağı Durumu";
+        ui.faultCountVal.textContent = `${activeIds.length} / ${totalSensors} AKTİF`;
+      }
+
+      if (state.selectedTarget === "all" && !isSingleTargetMode) {
+        ui.lblMetric1.textContent = "#1 İHA IMM vs Std KF";
+        ui.valMetric1.textContent = `${t1.raw.immError.toFixed(1)} / ${t1.raw.stdKfError.toFixed(1)} m`;
+        ui.valMetric1.className = "val green";
+
+        ui.lblMetric2.textContent = "#2 Zırhlı IMM vs Std KF";
+        ui.valMetric2.textContent = `${t2.raw.immError.toFixed(1)} / ${t2.raw.stdKfError.toFixed(1)} m`;
+        ui.valMetric2.className = "val cyan";
+
+        ui.lblMetric3.textContent = "#1 Manevra RMSE (IMM/Std)";
+        ui.valMetric3.textContent = `${s1.maneuverImmRmse.toFixed(1)} / ${s1.maneuverStdKfRmse.toFixed(1)} m`;
+        ui.valMetric3.className = "val green";
+
+        ui.lblMetric4.textContent = "#2 Manevra RMSE (IMM/Std)";
+        ui.valMetric4.textContent = `${s2.maneuverImmRmse.toFixed(1)} / ${s2.maneuverStdKfRmse.toFixed(1)} m`;
+        ui.valMetric4.className = "val cyan";
+
+        ui.chartLegendText.textContent = "#1 İHA | #2 ZIRHLI";
+      } else {
+        const cls = (!isSingleTargetMode && state.selectedTarget === "2") ? "cyan" : "green";
+        ui.lblMetric1.textContent = "Anlık IMM vs Std KF";
+        ui.valMetric1.textContent = `${detailTrack.raw.immError.toFixed(2)} / ${detailTrack.raw.stdKfError.toFixed(2)} m`;
+        ui.valMetric1.className = `val ${cls}`;
+
+        ui.lblMetric2.textContent = "Genel IMM vs Std RMSE";
+        ui.valMetric2.textContent = `${detailSummary.immRmse.toFixed(2)} / ${detailSummary.stdKfRmse.toFixed(2)} m`;
+        ui.valMetric2.className = `val ${cls}`;
+
+        ui.lblMetric3.textContent = isSingleTargetMode ? "Son / Maks IMM Hatası" : "Manevra (t=8-14) RMSE";
+        ui.valMetric3.textContent = isSingleTargetMode
+          ? `${detailSummary.immMaxError.toFixed(2)} m maks`
+          : `${detailSummary.maneuverImmRmse.toFixed(2)} / ${detailSummary.maneuverStdKfRmse.toFixed(2)} m`;
+        ui.valMetric3.className = "val orange";
+
+        ui.lblMetric4.textContent = isSingleTargetMode ? "Genel IMM İyileştirme" : "Manevra İyileştirme";
+        ui.valMetric4.textContent = isSingleTargetMode
+          ? `${detailSummary.overallImmImprovementPct.toFixed(1)} %`
+          : `${detailSummary.maneuverImmImprovementPct.toFixed(1)} %`;
+        ui.valMetric4.className = "val green";
+
+        ui.chartLegendText.textContent = "STD KF | IMM";
+      }
+
+      ui.coordPanelTitle.textContent = `KOORDİNAT VE HIZ (${pal.name})`;
+      ui.zoomTitle.textContent = `YAKIN TAKİP (100x100 m) — ${pal.name}`;
+      ui.gdopReadout.textContent = `GDOP: ${detailTrack.raw.gdopMeters.toFixed(2)} m`;
+
+      ui.trueCoordText.style.color = pal.trueColor;
+      ui.immCoordText.style.color = pal.kfColor;
+      ui.trueCoordText.textContent = `(${detailTrack.truePos.x.toFixed(1)}, ${detailTrack.truePos.y.toFixed(1)}) m`;
+      ui.stdKfCoordText.textContent = `(${detailTrack.stdKfPos.x.toFixed(1)}, ${detailTrack.stdKfPos.y.toFixed(1)}) m`;
+      ui.immCoordText.textContent = `(${detailTrack.immPos.x.toFixed(1)}, ${detailTrack.immPos.y.toFixed(1)}) m`;
+      const immVel = detailTrack.raw.immVel || { vx: 0, vy: 0 };
+      ui.velText.textContent = (interp.index === 0)
+        ? "HESAPLANIYOR..."
+        : `(${immVel.vx.toFixed(1)}, ${immVel.vy.toFixed(1)}) m/s`;
+
+      const primaryTrack = interp.tracks.find((tr) => tr.raw.intercept?.is_primary)
+        || interp.tracks.find((tr) => tr.id === curFrame.primaryTargetId)
+        || t1;
+      const pPal = TRACK_PALETTES[primaryTrack.id] || TRACK_PALETTES[1];
+      const fc = primaryTrack.raw.intercept;
+      ui.fcsPrimaryVal.textContent = pPal.name;
+      ui.fcsPrimaryVal.style.color = pPal.kfColor;
+      if (fc && fc.valid) {
+        ui.fcsStatusBadge.textContent = fc.status || "HAZIR";
+        ui.fcsStatusBadge.classList.remove("out-of-range");
+        ui.fcsTtiVal.textContent = `${fc.tti.toFixed(2)} s`;
+        const leadSign = fc.lead_angle_deg >= 0 ? "+" : "";
+        ui.fcsAzimuthVal.textContent = `${fc.azimuth_deg.toFixed(1)}° / ${leadSign}${fc.lead_angle_deg.toFixed(1)}°`;
+        ui.fcsCoordVal.textContent = `(${fc.intercept_x.toFixed(0)}, ${fc.intercept_y.toFixed(0)}) m`;
+      } else {
+        ui.fcsStatusBadge.textContent = (fc && fc.status) ? fc.status : "MENZIL_DISI";
+        ui.fcsStatusBadge.classList.add("out-of-range");
+        ui.fcsTtiVal.textContent = "-- s";
+        ui.fcsAzimuthVal.textContent = "--° / --°";
+        ui.fcsCoordVal.textContent = "MENZİL DIŞI";
+      }
+
+      drawErrorChart(interp.index);
+    }
+
+    function resizeCanvasToDisplaySize(cnv, context) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = cnv.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(rect.width * dpr));
+      const h = Math.max(1, Math.floor(rect.height * dpr));
+      if (cnv.width !== w || cnv.height !== h) {
+        cnv.width = w;
+        cnv.height = h;
+      }
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { width: rect.width, height: rect.height };
+    }
+
+    let currentMapMetrics = { offsetX: 42, offsetY: 42, size: 500, fieldW: 10000, fieldH: 10000 };
+
+    function screenToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = clientX - rect.left;
+      const my = clientY - rect.top;
+      const { offsetX, offsetY, size, fieldW, fieldH } = currentMapMetrics;
+      const wx = ((mx - offsetX) / size) * fieldW;
+      const wy = (1 - (my - offsetY) / size) * fieldH;
+      return { mx, my, wx, wy };
+    }
+
+    canvas.addEventListener("mousemove", (ev) => {
+      const { mx, my, wx, wy } = screenToWorld(ev.clientX, ev.clientY);
+      const { fieldW, fieldH } = currentMapMetrics;
+      if (wx >= 0 && wx <= fieldW && wy >= 0 && wy <= fieldH) {
+        ui.cursorCoords.textContent = `İMLEÇ: ${wx.toFixed(0)} m, ${wy.toFixed(0)} m`;
+      } else {
+        ui.cursorCoords.textContent = "İMLEÇ: -- , -- m";
+      }
+      if (state.mode === "sandbox") {
+        const hoverSensor = findNearestSandboxSensorPixel(mx, my, 18);
+        canvas.style.cursor = hoverSensor ? "pointer" : "crosshair";
+      } else {
+        canvas.style.cursor = "default";
+      }
+    });
+
+    canvas.addEventListener("click", (ev) => {
+      if (state.mode !== "sandbox") return;
+      const { mx, my, wx, wy } = screenToWorld(ev.clientX, ev.clientY);
+      const hitSensor = findNearestSandboxSensorPixel(mx, my, 18);
+      if (hitSensor) {
+        sandbox.toggleSensor(hitSensor.id);
+        return;
+      }
+      const { fieldW, fieldH } = currentMapMetrics;
+      if (wx < 0 || wx > fieldW || wy < 0 || wy > fieldH) return;
+      if (ev.shiftKey) {
+        sandbox.injectClutter(wx, wy);
+      } else {
+        sandbox.addWaypoint(wx, wy);
+      }
+    });
+
+    function drawErrorChart(activeIdx) {
+      if (!state.data) return;
+      const { width, height } = resizeCanvasToDisplaySize(chartCanvas, chartCtx);
+      const frames = state.data.frames;
+      chartCtx.clearRect(0, 0, width, height);
+      if (frames.length === 0) return;
+
+      const padL = 28, padR = 12, padT = 10, padB = 22;
+      const cw = width - padL - padR;
+      const ch = height - padT - padB;
+      const minTime = state.mode === "sandbox" ? (frames[0]?.t ?? 0) : 0;
+      const maxTime = state.mode === "sandbox"
+        ? Math.max(minTime + 20, frames[frames.length - 1]?.t ?? 20)
+        : Math.max(20, frames[frames.length - 1]?.t ?? 20);
+      const timeSpan = Math.max(1e-3, maxTime - minTime);
+      const showStd = ui.showStdKfToggle.checked;
+
+      let maxErr = 10;
+      frames.forEach((f) => {
+        f.tracks.forEach((tr) => {
+          if (f.tracks.length > 1 && state.selectedTarget !== "all" && Number(state.selectedTarget) !== tr.id) return;
+          maxErr = Math.max(maxErr, tr.immError);
+          if (showStd) maxErr = Math.max(maxErr, tr.stdKfError);
+        });
+      });
+
+      const xForTime = (tVal) => padL + ((tVal - minTime) / timeSpan) * cw;
+      const yFor = (val) => padT + ch - (val / maxErr) * ch;
+
+      // Y grid lines
+      chartCtx.strokeStyle = "rgba(22, 56, 36, 0.7)";
+      chartCtx.lineWidth = 1;
+      chartCtx.font = "10px Consolas, monospace";
+      chartCtx.fillStyle = "#528064";
+      chartCtx.textAlign = "left";
+      [0, maxErr * 0.5, maxErr].forEach((val) => {
+        const y = yFor(val);
+        chartCtx.beginPath();
+        chartCtx.moveTo(padL, y);
+        chartCtx.lineTo(width - padR, y);
+        chartCtx.stroke();
+        chartCtx.fillText(val.toFixed(0), 4, y + 3);
+      });
+
+      // X axis time ticks
+      chartCtx.textAlign = "center";
+      const ticks = state.mode === "sandbox"
+        ? [0, 0.25, 0.5, 0.75, 1.0].map((r) => minTime + r * timeSpan)
+        : [0, 5, 10, 15, 20].filter((tMark) => tMark <= maxTime);
+      ticks.forEach((tMark) => {
+        const x = xForTime(tMark);
+        chartCtx.strokeStyle = "rgba(22, 56, 36, 0.5)";
+        chartCtx.beginPath();
+        chartCtx.moveTo(x, padT);
+        chartCtx.lineTo(x, padT + ch);
+        chartCtx.stroke();
+        chartCtx.fillStyle = "#528064";
+        chartCtx.fillText(`${Math.round(tMark)}s`, x, padT + ch + 14);
+      });
+
+      function plotSeries(extractFn, color, lineWidth, dashed) {
+        chartCtx.save();
+        chartCtx.strokeStyle = color;
+        chartCtx.lineWidth = lineWidth;
+        if (dashed) chartCtx.setLineDash([4, 3]);
+        chartCtx.beginPath();
+        frames.forEach((f, i) => {
+          const x = xForTime(f.t);
+          const y = yFor(extractFn(f));
+          if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
+        });
+        chartCtx.stroke();
+        chartCtx.restore();
+      }
+
+      const singleTrack = frames[0].tracks.length === 1;
+      if (!singleTrack && state.selectedTarget === "all") {
+        if (showStd) {
+          plotSeries((f) => (f.tracks.find((tr) => tr.id === 1) || f.tracks[0]).stdKfError, "rgba(200, 205, 225, 0.65)", 1.3, true);
+          plotSeries((f) => (f.tracks.find((tr) => tr.id === 2) || f.tracks[1]).stdKfError, "rgba(190, 210, 220, 0.45)", 1.3, true);
+        }
+        plotSeries((f) => (f.tracks.find((tr) => tr.id === 1) || f.tracks[0]).immError, "#00ff66", 2.0, false);
+        plotSeries((f) => (f.tracks.find((tr) => tr.id === 2) || f.tracks[1]).immError, "#00e5ff", 2.0, false);
+      } else {
+        const tid = singleTrack ? frames[0].tracks[0].id : Number(state.selectedTarget);
+        const pal = TRACK_PALETTES[tid] || TRACK_PALETTES[1];
+        if (showStd) {
+          plotSeries((f) => (f.tracks.find((tr) => tr.id === tid) || f.tracks[0]).stdKfError, "#ff9f1c", 1.7, true);
+        }
+        plotSeries((f) => (f.tracks.find((tr) => tr.id === tid) || f.tracks[0]).immError, pal.kfColor, 2.2, false);
+      }
+
+      // Fault timestamp marker (recorded playback t = 12s)
+      const faultT = state.data.field.faultTimeSeconds ?? -1;
+      if (state.mode === "playback" && faultT >= minTime && faultT <= maxTime) {
+        const fx = xForTime(faultT);
+        chartCtx.strokeStyle = "rgba(255, 59, 78, 0.55)";
+        chartCtx.setLineDash([2, 3]);
+        chartCtx.beginPath();
+        chartCtx.moveTo(fx, padT);
+        chartCtx.lineTo(fx, padT + ch);
+        chartCtx.stroke();
+        chartCtx.setLineDash([]);
+        chartCtx.fillStyle = "#ff6b7a";
+        chartCtx.font = "9px Consolas, monospace";
+        chartCtx.textAlign = "left";
+        chartCtx.fillText("S4×", fx + 2, padT + 9);
+      }
+
+      // Current step marker
+      const ax = xForTime(frames[activeIdx].t);
+      chartCtx.strokeStyle = "rgba(0, 255, 102, 0.55)";
+      chartCtx.setLineDash([3, 3]);
+      chartCtx.beginPath();
+      chartCtx.moveTo(ax, padT);
+      chartCtx.lineTo(ax, padT + ch);
+      chartCtx.stroke();
+      chartCtx.setLineDash([]);
+    }
+
+    const gdopCache = { key: "", canvas: null };
+
+    function getGdopHeatmapCanvas(activeSensors, fieldW, fieldH) {
+      const key = activeSensors.map((s) => s.id).join(",");
+      if (gdopCache.key === key && gdopCache.canvas) {
+        return gdopCache.canvas;
+      }
+
+      const gridSize = 64;
+      const off = document.createElement("canvas");
+      off.width = gridSize;
+      off.height = gridSize;
+      const octx = off.getContext("2d");
+      const img = octx.createImageData(gridSize, gridSize);
+
+      if (activeSensors.length < 3) {
+        gdopCache.key = key;
+        gdopCache.canvas = off;
+        return off;
+      }
+
+      const ref = activeSensors[0];
+      for (let py = 0; py < gridSize; py++) {
+        const wy = (1 - (py + 0.5) / gridSize) * fieldH;
+        for (let px = 0; px < gridSize; px++) {
+          const wx = ((px + 0.5) / gridSize) * fieldW;
+          const d0 = Math.max(Math.hypot(wx - ref.x, wy - ref.y), 40.0);
+          const ux0 = (wx - ref.x) / d0;
+          const uy0 = (wy - ref.y) / d0;
+
+          let h00 = 0, h01 = 0, h11 = 0;
+          for (let i = 1; i < activeSensors.length; i++) {
+            const s = activeSensors[i];
+            const di = Math.max(Math.hypot(wx - s.x, wy - s.y), 40.0);
+            const uxi = (wx - s.x) / di;
+            const uyi = (wy - s.y) / di;
+            const invSig = 1.0 / s.noiseStdDev;
+            const jx = invSig * (uxi / s.waveSpeed - ux0 / ref.waveSpeed);
+            const jy = invSig * (uyi / s.waveSpeed - uy0 / ref.waveSpeed);
+            h00 += jx * jx;
+            h01 += jx * jy;
+            h11 += jy * jy;
+          }
+
+          const det = h00 * h11 - h01 * h01;
+          let gdop = 15.0;
+          if (det > 1e-12) {
+            gdop = Math.sqrt((h00 + h11) / det);
+          }
+
+          const norm = Math.max(0, Math.min(1, (gdop - 3.2) / 5.3));
+          let r, g, b, a;
+          if (norm < 0.5) {
+            const t = norm * 2;
+            r = Math.round(lerp(0, 255, t));
+            g = Math.round(lerp(245, 205, t));
+            b = Math.round(lerp(100, 45, t));
+            a = Math.round(lerp(34, 48, t));
+          } else {
+            const t = (norm - 0.5) * 2;
+            r = 255;
+            g = Math.round(lerp(205, 52, t));
+            b = Math.round(lerp(45, 74, t));
+            a = Math.round(lerp(48, 80, t));
+          }
+
+          const idx = (py * gridSize + px) * 4;
+          img.data[idx] = r;
+          img.data[idx + 1] = g;
+          img.data[idx + 2] = b;
+          img.data[idx + 3] = a;
+        }
+      }
+
+      octx.putImageData(img, 0, 0);
+      gdopCache.key = key;
+      gdopCache.canvas = off;
+      return off;
+    }
+
+    function drawTacticalMap() {
+      if (!state.data) return;
+      const { width, height } = resizeCanvasToDisplaySize(canvas, ctx);
+      const pad = 42;
+      const mapSize = Math.min(width, height) - pad * 2;
+      const offsetX = (width - mapSize) * 0.5;
+      const offsetY = (height - mapSize) * 0.5;
+      const fieldW = state.data.field.width;
+      const fieldH = state.data.field.height;
+
+      currentMapMetrics = { offsetX, offsetY, size: mapSize, fieldW, fieldH };
+
+      const toX = (wx) => offsetX + (wx / fieldW) * mapSize;
+      const toY = (wy) => offsetY + (1 - wy / fieldH) * mapSize;
+
+      ctx.fillStyle = "#030705";
+      ctx.fillRect(0, 0, width, height);
+
+      const interp = getInterpolatedState();
+      const frames = state.data.frames;
+      const sensors = state.data.sensors;
+      const maxIdx = interp.index;
+      const curFrame = frames[maxIdx];
+      const activeIds = curFrame.activeSensorIds || sensors.map((s) => s.id);
+      const activeSet = new Set(activeIds);
+
+      if (ui.gdopHeatmapToggle.checked) {
+        const activeSensors = sensors.filter((s) => activeSet.has(s.id));
+        const gdopImg = getGdopHeatmapCanvas(activeSensors, fieldW, fieldH);
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(gdopImg, offsetX, offsetY, mapSize, mapSize);
+        ctx.restore();
+      } else {
+        const cx = toX(fieldW * 0.5);
+        const cy = toY(fieldH * 0.5);
+        const radGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, mapSize * 0.55);
+        radGrad.addColorStop(0, "rgba(0, 255, 102, 0.05)");
+        radGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = radGrad;
+        ctx.fillRect(offsetX, offsetY, mapSize, mapSize);
+      }
+
+      // 10x10 km grid
+      ctx.save();
+      for (let m = 0; m <= fieldW; m += 500) {
+        const isMajor = m % 1000 === 0;
+        const gx = toX(m);
+        const gy = toY(m);
+        ctx.strokeStyle = isMajor ? "rgba(0, 255, 102, 0.16)" : "rgba(0, 255, 102, 0.055)";
+        ctx.lineWidth = isMajor ? 1 : 0.7;
+
+        ctx.beginPath();
+        ctx.moveTo(gx, offsetY);
+        ctx.lineTo(gx, offsetY + mapSize);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(offsetX, gy);
+        ctx.lineTo(offsetX + mapSize, gy);
+        ctx.stroke();
+
+        if (isMajor) {
+          ctx.fillStyle = "#48785a";
+          ctx.font = "10px Consolas, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(`${m / 1000}k`, gx, offsetY + mapSize + 14);
+          ctx.textAlign = "right";
+          ctx.fillText(`${m / 1000}k`, offsetX - 6, gy + 3);
+        }
+      }
+      ctx.restore();
+
+      ctx.strokeStyle = "#1f5c39";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(offsetX, offsetY, mapSize, mapSize);
+
+      // Sensor baseline polygon
+      ctx.save();
+      ctx.strokeStyle = "rgba(82, 128, 100, 0.16)";
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const s = sensors[i];
+        if (i === 0) ctx.moveTo(toX(s.x), toY(s.y));
+        else ctx.lineTo(toX(s.x), toY(s.y));
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+
+      // Draw sensors
+      sensors.forEach((s) => {
+        const sx = toX(s.x);
+        const sy = toY(s.y);
+        const isAcoustic = s.type === "ACOUSTIC";
+        const isOnline = activeSet.has(s.id);
+
+        if (!isOnline) {
+          const blink = Math.floor(state.waveClock * 5) % 2 === 0;
+          ctx.save();
+          ctx.fillStyle = "#4a2328";
+          ctx.strokeStyle = "#ff3b4e";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          if (isAcoustic) {
+            ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 6, sy);
+            ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 6, sy);
+            ctx.closePath();
+          } else {
+            ctx.rect(sx - 5, sy - 5, 10, 10);
+          }
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(sx - 8, sy - 8); ctx.lineTo(sx + 8, sy + 8);
+          ctx.moveTo(sx + 8, sy - 8); ctx.lineTo(sx - 8, sy + 8);
+          ctx.stroke();
+
+          ctx.fillStyle = "#949e98";
+          ctx.font = "bold 10px Consolas, monospace";
+          ctx.textAlign = "left";
+          ctx.fillText(`S${s.id} [${isAcoustic ? "AK" : "SİS"}]`, sx + 10, sy - 2);
+          if (blink) {
+            ctx.fillStyle = "#ff3b4e";
+            ctx.fillText("OFFLINE", sx + 10, sy + 10);
+          }
+          ctx.restore();
+          return;
+        }
+
+        const sColor = isAcoustic ? "#7dd3fc" : "#fbbf24";
+
+        let minDist = 99999;
+        interp.tracks.forEach((tr) => {
+          const d = Math.hypot(tr.truePos.x - s.x, tr.truePos.y - s.y);
+          if (d < minDist) minDist = d;
+        });
+        const proximity = Math.max(0.25, 1 - minDist / 9500);
+
+        const waveSpeedFactor = isAcoustic ? 0.55 : 0.95;
+        for (let w = 0; w < 2; w++) {
+          const p = (state.waveClock * waveSpeedFactor + s.id * 0.19 + w * 0.5) % 1;
+          const ringR = 8 + p * (24 + proximity * 28);
+          ctx.strokeStyle = isAcoustic
+            ? `rgba(125, 211, 252, ${(1 - p) * (0.22 + proximity * 0.42)})`
+            : `rgba(251, 191, 36, ${(1 - p) * (0.25 + proximity * 0.45)})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = sColor;
+        ctx.strokeStyle = "#030705";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (isAcoustic) {
+          ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 6, sy);
+          ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 6, sy);
+          ctx.closePath();
+        } else {
+          ctx.rect(sx - 5, sy - 5, 10, 10);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = sColor;
+        ctx.font = "bold 10px Consolas, monospace";
+        ctx.textAlign = "left";
+        const tag = s.id === 0 ? "S0 [REF/AK]" : `S${s.id} [${isAcoustic ? "AK" : "SİS"}]`;
+        ctx.fillText(tag, sx + 9, sy + 3);
+      });
+
+      // Defense Battery & Fire Control (Lead Angle / Intercept)
+      const bat = state.data.battery || { x: 5000, y: 1800, speed: 260, range: 8500 };
+      const bx = toX(bat.x);
+      const by = toY(bat.y);
+
+      // Clip battery effective range arc to map area
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(offsetX, offsetY, mapSize, mapSize);
+      ctx.clip();
+      const rangePx = (bat.range / fieldW) * mapSize;
+      ctx.strokeStyle = "rgba(255, 224, 102, 0.22)";
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(bx, by, rangePx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Battery triangle/shield icon
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 224, 102, 0.22)";
+      ctx.strokeStyle = "#ffe066";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 9);
+      ctx.lineTo(bx + 8, by + 6);
+      ctx.lineTo(bx - 8, by + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffe066";
+      ctx.font = "bold 10px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("BATARYA [FCS]", bx, by + 18);
+      ctx.restore();
+
+      // Fire Control Intercept Vector for primary target
+      if (ui.fireControlToggle.checked) {
+        const primaryTrack = interp.tracks.find((tr) => tr.raw.intercept?.is_primary)
+          || interp.tracks.find((tr) => tr.id === frames[maxIdx].primaryTargetId)
+          || interp.tracks[0];
+        const fc = primaryTrack?.raw?.intercept;
+        if (fc && fc.valid) {
+          const ix = toX(fc.intercept_x);
+          const iy = toY(fc.intercept_y);
+          const pkx = toX(primaryTrack.immPos.x);
+          const pky = toY(primaryTrack.immPos.y);
+
+          ctx.save();
+          // Interceptor trajectory from battery to P_int
+          ctx.strokeStyle = "rgba(255, 224, 102, 0.88)";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.lineTo(ix, iy);
+          ctx.stroke();
+
+          // Target lead trajectory from current target IMM pos to P_int
+          const tdx = ix - pkx;
+          const tdy = iy - pky;
+          const tLen = Math.hypot(tdx, tdy);
+          if (tLen > 4) {
+            ctx.strokeStyle = "rgba(0, 229, 255, 0.78)";
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(pkx, pky);
+            ctx.lineTo(ix, iy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const udx = tdx / tLen;
+            const udy = tdy / tLen;
+            const headLen = 7;
+            ctx.fillStyle = "rgba(0, 229, 255, 0.9)";
+            ctx.beginPath();
+            ctx.moveTo(ix, iy);
+            ctx.lineTo(ix - udx * headLen - udy * 4, iy - udy * headLen + udx * 4);
+            ctx.lineTo(ix - udx * headLen + udy * 4, iy - udy * headLen - udx * 4);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // P_int Crosshair Reticle (⊕)
+          ctx.setLineDash([]);
+          ctx.strokeStyle = "#ffe066";
+          ctx.shadowColor = "#ffe066";
+          ctx.shadowBlur = 8;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(ix, iy, 7, 0, Math.PI * 2);
+          ctx.moveTo(ix - 10, iy); ctx.lineTo(ix + 10, iy);
+          ctx.moveTo(ix, iy - 10); ctx.lineTo(ix, iy + 10);
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#ffe066";
+          ctx.font = "bold 10px Consolas, monospace";
+          ctx.textAlign = "left";
+          ctx.fillText(`⊕ TTI: ${fc.tti.toFixed(1)}s`, ix + 11, iy - 4);
+          ctx.restore();
+        }
+      }
+
+      // Draw Sandbox Planned Waypoints
+      if (state.mode === "sandbox" && sandbox.waypoints.length > 0 && interp.tracks.length > 0) {
+        const uavPos = interp.tracks[0].truePos;
+        ctx.save();
+        ctx.strokeStyle = "rgba(0, 229, 255, 0.65)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(toX(uavPos.x), toY(uavPos.y));
+        sandbox.waypoints.forEach((wp) => {
+          ctx.lineTo(toX(wp.x), toY(wp.y));
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        sandbox.waypoints.forEach((wp, idxWp) => {
+          const wxPx = toX(wp.x);
+          const wyPx = toY(wp.y);
+          ctx.fillStyle = "rgba(0, 229, 255, 0.25)";
+          ctx.strokeStyle = "#00e5ff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(wxPx, wyPx, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#9aefff";
+          ctx.font = "bold 9px Consolas, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(`W${idxWp + 1}`, wxPx, wyPx - 9);
+        });
+        ctx.restore();
+      }
+
+      // Draw each target track
+      const showStdKf = ui.showStdKfToggle.checked;
+      interp.tracks.forEach((tr) => {
+        const pal = TRACK_PALETTES[tr.id] || TRACK_PALETTES[1];
+        const isDimmed = state.selectedTarget !== "all" && Number(state.selectedTarget) !== tr.id;
+        ctx.save();
+        if (isDimmed) ctx.globalAlpha = 0.25;
+
+        const tx = toX(tr.truePos.x);
+        const ty = toY(tr.truePos.y);
+
+        // True trail
+        ctx.strokeStyle = pal.trueTrail;
+        ctx.lineWidth = 1.7;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        for (let i = 0; i <= maxIdx; i++) {
+          const fTrack = frames[i].tracks.find((x) => x.id === tr.id);
+          if (!fTrack) continue;
+          const px = toX(fTrack.truePos.x), py = toY(fTrack.truePos.y);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Standard Single-Model KF comparison ghost trail
+        if (showStdKf) {
+          ctx.save();
+          ctx.strokeStyle = pal.stdColor;
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath();
+          for (let i = 0; i <= maxIdx; i++) {
+            const fTrack = frames[i].tracks.find((x) => x.id === tr.id);
+            if (!fTrack || !fTrack.stdKfPos) continue;
+            const px = toX(fTrack.stdKfPos.x), py = toY(fTrack.stdKfPos.y);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.lineTo(toX(tr.stdKfPos.x), toY(tr.stdKfPos.y));
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // IMM Filtered Route
+        ctx.save();
+        ctx.strokeStyle = pal.kfColor;
+        ctx.shadowColor = pal.kfGlow;
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= maxIdx; i++) {
+          const fTrack = frames[i].tracks.find((x) => x.id === tr.id);
+          if (!fTrack) continue;
+          const p = fTrack.immPos || fTrack.kfPos;
+          const px = toX(p.x), py = toY(p.y);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.lineTo(toX(tr.immPos.x), toY(tr.immPos.y));
+        ctx.stroke();
+        ctx.restore();
+
+        // True reticle
+        ctx.strokeStyle = pal.trueColor;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+        ctx.moveTo(tx - 10, ty); ctx.lineTo(tx + 10, ty);
+        ctx.moveTo(tx, ty - 10); ctx.lineTo(tx, ty + 10);
+        ctx.stroke();
+
+        // IMM bracket + velocity arrow
+        const kx = toX(tr.immPos.x);
+        const ky = toY(tr.immPos.y);
+        ctx.strokeStyle = pal.kfColor;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(kx - 6, ky - 6, 12, 12);
+
+        const vel = tr.raw.immVel || { vx: 0, vy: 0 };
+        if (Math.hypot(vel.vx, vel.vy) > 1) {
+          const arrowLen = 26;
+          const ang = Math.atan2(-vel.vy, vel.vx);
+          ctx.beginPath();
+          ctx.moveTo(kx, ky);
+          ctx.lineTo(kx + Math.cos(ang) * arrowLen, ky + Math.sin(ang) * arrowLen);
+          ctx.stroke();
+        }
+
+        // Maneuver Alert Ring + Badge when mu_Maneuver > 0.55
+        if ((tr.raw.imm_mu_maneuver ?? 0) > 0.55) {
+          const mPhase = (state.waveClock * 1.1) % 1;
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 87, 34, ${1 - mPhase * 0.7})`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(kx, ky, 14 + mPhase * 16, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = "rgba(255, 87, 34, 0.25)";
+          ctx.strokeStyle = "#ff5722";
+          ctx.lineWidth = 1;
+          const badgeW = 114, badgeH = 15;
+          const bx = kx + 10, by = ky + 10;
+          ctx.fillRect(bx, by, badgeW, badgeH);
+          ctx.strokeRect(bx, by, badgeW, badgeH);
+          ctx.fillStyle = "#ffab91";
+          ctx.font = "bold 9px Consolas, monospace";
+          ctx.textAlign = "left";
+          ctx.fillText("MANEVRA ALGILANDI", bx + 5, by + 11);
+          ctx.restore();
+        }
+
+        // Target label with classification confidence
+        const confVal = Math.round(tr.raw.classification_confidence ?? 0);
+        ctx.fillStyle = pal.kfColor;
+        ctx.font = "bold 11px Consolas, monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`${pal.name} [%${confVal}]`, kx + 10, ky - 8);
+
+        ctx.restore();
+      });
+
+      // Rejected False Alarms
+      for (let i = 0; i <= maxIdx; i++) {
+        const rejList = frames[i].rejectedSignals || [];
+        const age = interp.t - frames[i].t;
+        const isFlashing = age >= 0 && age <= 2.6;
+        const blinkOn = !isFlashing || Math.floor(state.waveClock * 6) % 2 === 0;
+
+        rejList.forEach((rej) => {
+          const rx = toX(rej.x);
+          const ry = toY(rej.y);
+
+          ctx.save();
+          if (isFlashing) {
+            const ringPhase = (state.waveClock * 1.4) % 1;
+            ctx.strokeStyle = `rgba(232, 60, 255, ${1 - ringPhase})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(rx, ry, 10 + ringPhase * 28, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          const alpha = isFlashing ? (blinkOn ? 1.0 : 0.45) : 0.42;
+          ctx.strokeStyle = `rgba(232, 60, 255, ${alpha})`;
+          ctx.lineWidth = isFlashing ? 2.8 : 1.8;
+          if (isFlashing) {
+            ctx.shadowColor = "#e83cff";
+            ctx.shadowBlur = 10;
+          }
+
+          const sz = isFlashing ? 9 : 6;
+          ctx.beginPath();
+          ctx.moveTo(rx - sz, ry - sz); ctx.lineTo(rx + sz, ry + sz);
+          ctx.moveTo(rx + sz, ry - sz); ctx.lineTo(rx - sz, ry + sz);
+          ctx.stroke();
+
+          if (isFlashing) {
+            ctx.fillStyle = "#f3a8ff";
+            ctx.font = "bold 10px Consolas, monospace";
+            ctx.textAlign = "center";
+            ctx.fillText("SAHTE SİNYAL REDDEDİLDİ (ARTILLERY_CLUTTER)", rx, ry - 14);
+          }
+          ctx.restore();
+        });
+      }
+
+      if (ui.zoomInsetToggle.checked) {
+        drawZoomPanel(interp, frames);
+      }
+    }
+
+    function drawZoomPanel(interp, frames) {
+      if (!state.data) return;
+      const { width, height } = resizeCanvasToDisplaySize(zoomCanvas, zoomCtx);
+      const spanMeters = 100;
+
+      const focusId = state.selectedTarget === "2" ? 2 : 1;
+      const focusTrack = interp.tracks.find((tr) => tr.id === focusId) || interp.tracks[0];
+      const pal = TRACK_PALETTES[focusTrack.id] || TRACK_PALETTES[1];
+
+      zoomCtx.fillStyle = "#030705";
+      zoomCtx.fillRect(0, 0, width, height);
+
+      const center = focusTrack.truePos;
+      const scale = Math.min(width, height) / spanMeters;
+      const zx = (wx) => width * 0.5 + (wx - center.x) * scale;
+      const zy = (wy) => height * 0.5 - (wy - center.y) * scale;
+
+      zoomCtx.strokeStyle = "rgba(0, 255, 102, 0.13)";
+      zoomCtx.lineWidth = 0.8;
+      const stepM = 20;
+      const halfSpanX = (width / scale) * 0.5;
+      const halfSpanY = (height / scale) * 0.5;
+      const startX = Math.floor((center.x - halfSpanX) / stepM) * stepM;
+      const startY = Math.floor((center.y - halfSpanY) / stepM) * stepM;
+      for (let gx = startX; gx <= center.x + halfSpanX; gx += stepM) {
+        zoomCtx.beginPath(); zoomCtx.moveTo(zx(gx), 0); zoomCtx.lineTo(zx(gx), height); zoomCtx.stroke();
+      }
+      for (let gy = startY; gy <= center.y + halfSpanY; gy += stepM) {
+        zoomCtx.beginPath(); zoomCtx.moveTo(0, zy(gy)); zoomCtx.lineTo(width, zy(gy)); zoomCtx.stroke();
+      }
+
+      const maxIdx = interp.index;
+
+      // True trail
+      zoomCtx.strokeStyle = pal.trueTrail;
+      zoomCtx.lineWidth = 1.6;
+      zoomCtx.setLineDash([4, 3]);
+      zoomCtx.beginPath();
+      for (let i = 0; i <= maxIdx; i++) {
+        const fTrack = frames[i].tracks.find((x) => x.id === focusTrack.id);
+        if (!fTrack) continue;
+        if (i === 0) zoomCtx.moveTo(zx(fTrack.truePos.x), zy(fTrack.truePos.y));
+        else zoomCtx.lineTo(zx(fTrack.truePos.x), zy(fTrack.truePos.y));
+      }
+      zoomCtx.lineTo(zx(focusTrack.truePos.x), zy(focusTrack.truePos.y));
+      zoomCtx.stroke();
+      zoomCtx.setLineDash([]);
+
+      // Standard KF trail in zoom box (when enabled)
+      if (ui.showStdKfToggle.checked) {
+        zoomCtx.save();
+        zoomCtx.strokeStyle = "#ff9f1c";
+        zoomCtx.lineWidth = 1.4;
+        zoomCtx.setLineDash([2, 3]);
+        zoomCtx.beginPath();
+        for (let i = 0; i <= maxIdx; i++) {
+          const fTrack = frames[i].tracks.find((x) => x.id === focusTrack.id);
+          if (!fTrack || !fTrack.stdKfPos) continue;
+          if (i === 0) zoomCtx.moveTo(zx(fTrack.stdKfPos.x), zy(fTrack.stdKfPos.y));
+          else zoomCtx.lineTo(zx(fTrack.stdKfPos.x), zy(fTrack.stdKfPos.y));
+        }
+        zoomCtx.lineTo(zx(focusTrack.stdKfPos.x), zy(focusTrack.stdKfPos.y));
+        zoomCtx.stroke();
+        zoomCtx.restore();
+      }
+
+      // IMM trail
+      zoomCtx.save();
+      zoomCtx.strokeStyle = pal.kfColor;
+      zoomCtx.shadowColor = pal.kfGlow;
+      zoomCtx.shadowBlur = 6;
+      zoomCtx.lineWidth = 2.2;
+      zoomCtx.beginPath();
+      for (let i = 0; i <= maxIdx; i++) {
+        const fTrack = frames[i].tracks.find((x) => x.id === focusTrack.id);
+        if (!fTrack) continue;
+        const p = fTrack.immPos || fTrack.kfPos;
+        if (i === 0) zoomCtx.moveTo(zx(p.x), zy(p.y));
+        else zoomCtx.lineTo(zx(p.x), zy(p.y));
+      }
+      zoomCtx.lineTo(zx(focusTrack.immPos.x), zy(focusTrack.immPos.y));
+      zoomCtx.stroke();
+      zoomCtx.restore();
+
+      // Raw TDOA dots
+      for (let i = 0; i <= maxIdx; i++) {
+        const fTrack = frames[i].tracks.find((x) => x.id === focusTrack.id);
+        if (!fTrack) continue;
+        const cur = i === maxIdx;
+        zoomCtx.fillStyle = cur ? pal.rawColor : pal.rawTrail;
+        zoomCtx.beginPath();
+        zoomCtx.arc(zx(fTrack.rawPos.x), zy(fTrack.rawPos.y), cur ? 4.2 : 2.3, 0, Math.PI * 2);
+        zoomCtx.fill();
+      }
+
+      // True center reticle
+      const tx = zx(focusTrack.truePos.x);
+      const ty = zy(focusTrack.truePos.y);
+      zoomCtx.strokeStyle = pal.trueColor;
+      zoomCtx.lineWidth = 1.8;
+      zoomCtx.beginPath();
+      zoomCtx.arc(tx, ty, 6, 0, Math.PI * 2);
+      zoomCtx.moveTo(tx - 10, ty); zoomCtx.lineTo(tx + 10, ty);
+      zoomCtx.moveTo(tx, ty - 10); zoomCtx.lineTo(tx, ty + 10);
+      zoomCtx.stroke();
+
+      // IMM marker
+      const kx = zx(focusTrack.immPos.x);
+      const ky = zy(focusTrack.immPos.y);
+      zoomCtx.strokeStyle = pal.kfColor;
+      zoomCtx.lineWidth = 2;
+      zoomCtx.strokeRect(kx - 5, ky - 5, 10, 10);
+    }
+
+    function findNearestSandboxSensorPixel(mx, my, maxDistPx) {
+      if (!state.data?.sensors) return null;
+      const { offsetX, offsetY, size, fieldW, fieldH } = currentMapMetrics;
+      const toX = (wx) => offsetX + (wx / fieldW) * size;
+      const toY = (wy) => offsetY + (1 - wy / fieldH) * size;
+      let best = null;
+      let bestD = maxDistPx;
+      state.data.sensors.forEach((s) => {
+        const d = Math.hypot(mx - toX(s.x), my - toY(s.y));
+        if (d <= bestD) {
+          bestD = d;
+          best = s;
+        }
+      });
+      return best;
+    }
+
+    function gaussianRand() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function computePointGdop(activeSensors, wx, wy) {
+      if (activeSensors.length < 4) return { valid: false, gdop: 99.9 };
+      const ref = activeSensors[0];
+      const d0 = Math.max(Math.hypot(wx - ref.x, wy - ref.y), 40.0);
+      const ux0 = (wx - ref.x) / d0;
+      const uy0 = (wy - ref.y) / d0;
+      let h00 = 0, h01 = 0, h11 = 0;
+      for (let i = 1; i < activeSensors.length; i++) {
+        const s = activeSensors[i];
+        const di = Math.max(Math.hypot(wx - s.x, wy - s.y), 40.0);
+        const uxi = (wx - s.x) / di;
+        const uyi = (wy - s.y) / di;
+        const invSig = 1.0 / s.noiseStdDev;
+        const jx = invSig * (uxi / s.waveSpeed - ux0 / ref.waveSpeed);
+        const jy = invSig * (uyi / s.waveSpeed - uy0 / ref.waveSpeed);
+        h00 += jx * jx;
+        h01 += jx * jy;
+        h11 += jy * jy;
+      }
+      const det = h00 * h11 - h01 * h01;
+      if (!Number.isFinite(det) || det <= 1e-12) return { valid: false, gdop: 99.9 };
+      const gdop = Math.sqrt((h00 + h11) / det);
+      if (!Number.isFinite(gdop)) return { valid: false, gdop: 99.9 };
+      return { valid: true, gdop };
+    }
+
+    function solveSandboxIntercept(targetPos, targetVel, battery) {
+      const pRelX = targetPos.x - battery.x;
+      const pRelY = targetPos.y - battery.y;
+      const vInt = battery.speed;
+      const c = pRelX * pRelX + pRelY * pRelY;
+      if (c < 1e-9) {
+        return { valid: true, status: "HAZIR", tti: 0, intercept_x: targetPos.x, intercept_y: targetPos.y, azimuth_deg: 0, lead_angle_deg: 0, priority_score: 500, is_primary: true };
+      }
+      const a = targetVel.vx * targetVel.vx + targetVel.vy * targetVel.vy - vInt * vInt;
+      const b = 2.0 * (pRelX * targetVel.vx + pRelY * targetVel.vy);
+      let t = -1;
+      if (Math.abs(a) < 1e-9) {
+        if (Math.abs(b) < 1e-12 || (-c / b) <= 0) {
+          return { valid: false, status: "MENZIL_DISI", tti: 0, intercept_x: 0, intercept_y: 0, azimuth_deg: 0, lead_angle_deg: 0, priority_score: 40, is_primary: true };
+        }
+        t = -c / b;
+      } else {
+        const disc = b * b - 4.0 * a * c;
+        if (disc < 0) {
+          return { valid: false, status: "MENZIL_DISI", tti: 0, intercept_x: 0, intercept_y: 0, azimuth_deg: 0, lead_angle_deg: 0, priority_score: 40, is_primary: true };
+        }
+        const sDisc = Math.sqrt(disc);
+        const t1 = (-b - sDisc) / (2.0 * a);
+        const t2 = (-b + sDisc) / (2.0 * a);
+        const cand = [];
+        if (t1 >= 0) cand.push(t1);
+        if (t2 >= 0) cand.push(t2);
+        if (cand.length === 0) {
+          return { valid: false, status: "MENZIL_DISI", tti: 0, intercept_x: 0, intercept_y: 0, azimuth_deg: 0, lead_angle_deg: 0, priority_score: 40, is_primary: true };
+        }
+        t = Math.min(...cand);
+      }
+      const ix = targetPos.x + targetVel.vx * t;
+      const iy = targetPos.y + targetVel.vy * t;
+      const fdx = ix - battery.x;
+      const fdy = iy - battery.y;
+      if (Math.hypot(fdx, fdy) > battery.range) {
+        return { valid: false, status: "MENZIL_DISI", tti: 0, intercept_x: 0, intercept_y: 0, azimuth_deg: 0, lead_angle_deg: 0, priority_score: 40, is_primary: true };
+      }
+      const wrap360 = (d) => ((d % 360) + 360) % 360;
+      const wrap180 = (d) => (((d + 180) % 360 + 360) % 360) - 180;
+      const az = wrap360(Math.atan2(fdx, fdy) * 180 / Math.PI);
+      const losAz = wrap360(Math.atan2(pRelX, pRelY) * 180 / Math.PI);
+      const lead = wrap180(az - losAz);
+      return { valid: true, status: "HAZIR", tti: t, intercept_x: ix, intercept_y: iy, azimuth_deg: az, lead_angle_deg: lead, priority_score: 200, is_primary: true };
+    }
+
+    function makeKf4(sigmaAccel) {
+      const kf = {
+        sigmaAccel,
+        initialized: false,
+        x: [0, 0, 0, 0],
+        P: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
+        enforceSymPos() {
+          for (let i = 0; i < 4; i++) {
+            for (let j = i + 1; j < 4; j++) {
+              const s = 0.5 * (this.P[i][j] + this.P[j][i]);
+              this.P[i][j] = s;
+              this.P[j][i] = s;
+            }
+            if (this.P[i][i] < 1e-9) this.P[i][i] = 1e-9;
+          }
+        },
+        initialize(pos, posStd, velStd) {
+          this.x = [pos.x, pos.y, 0, 0];
+          const pv = Math.max(1e-6, posStd * posStd);
+          const vv = Math.max(1e-6, velStd * velStd);
+          this.P = [[pv, 0, 0, 0], [0, pv, 0, 0], [0, 0, vv, 0], [0, 0, 0, vv]];
+          this.initialized = true;
+        },
+        predict(dt) {
+          if (!this.initialized) return;
+          const x = this.x;
+          this.x = [x[0] + x[2] * dt, x[1] + x[3] * dt, x[2], x[3]];
+          const F = [[1, 0, dt, 0], [0, 1, 0, dt], [0, 0, 1, 0], [0, 0, 0, 1]];
+          const q = this.sigmaAccel * this.sigmaAccel;
+          const dt2 = dt * dt, dt3 = dt2 * dt, dt4 = dt3 * dt;
+          const q11 = q * 0.25 * dt4, q13 = q * 0.5 * dt3, q33 = q * dt2;
+          const Q = [[q11, 0, q13, 0], [0, q11, 0, q13], [q13, 0, q33, 0], [0, q13, 0, q33]];
+          const FP = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+          for (let i = 0; i < 4; i++) {
+            for (let j = 0; j < 4; j++) {
+              for (let k = 0; k < 4; k++) FP[i][j] += F[i][k] * this.P[k][j];
+            }
+          }
+          const nextP = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+          for (let i = 0; i < 4; i++) {
+            for (let j = 0; j < 4; j++) {
+              let s = Q[i][j];
+              for (let k = 0; k < 4; k++) s += FP[i][k] * F[j][k];
+              nextP[i][j] = s;
+            }
+          }
+          this.P = nextP;
+          this.enforceSymPos();
+        },
+        updateWithLikelihood(meas, measStd) {
+          if (!this.initialized) {
+            this.initialize(meas, measStd, 120.0);
+            return 1.0;
+          }
+          const r = measStd * measStd;
+          const s00 = this.P[0][0] + r;
+          const s01 = this.P[0][1];
+          const s11 = this.P[1][1] + r;
+          const det = s00 * s11 - s01 * s01;
+          if (!Number.isFinite(det) || det <= 1e-12) return 1e-12;
+          const invDet = 1.0 / det;
+          const invS00 = s11 * invDet, invS01 = -s01 * invDet, invS11 = s00 * invDet;
+          const K = Array.from({ length: 4 }, () => [0, 0]);
+          for (let i = 0; i < 4; i++) {
+            K[i][0] = this.P[i][0] * invS00 + this.P[i][1] * invS01;
+            K[i][1] = this.P[i][0] * invS01 + this.P[i][1] * invS11;
+          }
+          const y0 = meas.x - this.x[0];
+          const y1 = meas.y - this.x[1];
+          for (let i = 0; i < 4; i++) {
+            this.x[i] += K[i][0] * y0 + K[i][1] * y1;
+          }
+          const ikh = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+          for (let i = 0; i < 4; i++) {
+            ikh[i][0] -= K[i][0];
+            ikh[i][1] -= K[i][1];
+          }
+          const tmp = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+          for (let i = 0; i < 4; i++) {
+            for (let j = 0; j < 4; j++) {
+              for (let k = 0; k < 4; k++) tmp[i][j] += ikh[i][k] * this.P[k][j];
+            }
+          }
+          const nextP = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+          for (let i = 0; i < 4; i++) {
+            for (let j = 0; j < 4; j++) {
+              let s = 0;
+              for (let k = 0; k < 4; k++) s += tmp[i][k] * ikh[j][k];
+              s += r * (K[i][0] * K[j][0] + K[i][1] * K[j][1]);
+              nextP[i][j] = s;
+            }
+          }
+          this.P = nextP;
+          this.enforceSymPos();
+          const mah = y0 * (invS00 * y0 + invS01 * y1) + y1 * (invS01 * y0 + invS11 * y1);
+          const l = Math.exp(-0.5 * Math.min(700, Math.max(0, mah))) / (2.0 * Math.PI * Math.sqrt(det));
+          return Math.max(1e-30, l);
+        }
+      };
+      return kf;
+    }
+
+    function makeImmTracker() {
+      const mCv = makeKf4(0.5);
+      const mMan = makeKf4(22.0);
+      const trans = [[0.94, 0.06], [0.12, 0.88]];
+      return {
+        mu: [0.85, 0.15],
+        predMu: [0.85, 0.15],
+        initialized: false,
+        x: [0, 0, 0, 0],
+        initialize(pos, measStd) {
+          mCv.initialize(pos, measStd, 150.0);
+          mMan.initialize(pos, measStd, 150.0);
+          this.mu = [0.85, 0.15];
+          this.initialized = true;
+          this.x = [pos.x, pos.y, 0, 0];
+        },
+        predict(dt) {
+          if (!this.initialized) return;
+          const c0 = trans[0][0] * this.mu[0] + trans[1][0] * this.mu[1];
+          const c1 = trans[0][1] * this.mu[0] + trans[1][1] * this.mu[1];
+          const tot = Math.max(1e-12, c0 + c1);
+          this.predMu = [c0 / tot, c1 / tot];
+          const w00 = (trans[0][0] * this.mu[0]) / Math.max(1e-12, c0);
+          const w10 = 1.0 - w00;
+          const w01 = (trans[0][1] * this.mu[0]) / Math.max(1e-12, c1);
+          const w11 = 1.0 - w01;
+          const xCv = [...mCv.x], xMan = [...mMan.x];
+          const pCv = mCv.P.map((r) => [...r]), pMan = mMan.P.map((r) => [...r]);
+          const mixX = [
+            xCv.map((v, i) => w00 * v + w10 * xMan[i]),
+            xCv.map((v, i) => w01 * v + w11 * xMan[i])
+          ];
+          const mixP = (wi0, wi1, mx) => {
+            const Pout = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+            for (let i = 0; i < 4; i++) {
+              for (let j = 0; j < 4; j++) {
+                const d0i = xCv[i] - mx[i], d0j = xCv[j] - mx[j];
+                const d1i = xMan[i] - mx[i], d1j = xMan[j] - mx[j];
+                Pout[i][j] = wi0 * (pCv[i][j] + d0i * d0j) + wi1 * (pMan[i][j] + d1i * d1j);
+              }
+            }
+            return Pout;
+          };
+          mCv.x = mixX[0]; mCv.P = mixP(w00, w10, mixX[0]); mCv.enforceSymPos();
+          mMan.x = mixX[1]; mMan.P = mixP(w01, w11, mixX[1]); mMan.enforceSymPos();
+          mCv.predict(dt);
+          mMan.predict(dt);
+          this.x = [0, 1, 2, 3].map((k) => this.predMu[0] * mCv.x[k] + this.predMu[1] * mMan.x[k]);
+        },
+        update(meas, measStd) {
+          if (!this.initialized) {
+            this.initialize(meas, measStd);
+            return;
+          }
+          const l0 = mCv.updateWithLikelihood(meas, measStd);
+          const l1 = mMan.updateWithLikelihood(meas, measStd);
+          const u0 = this.predMu[0] * l0;
+          const u1 = this.predMu[1] * l1;
+          const sum = u0 + u1;
+          if (!Number.isFinite(sum) || sum < 1e-30) {
+            this.mu = [...this.predMu];
+          } else {
+            this.mu = [u0 / sum, 1.0 - (u0 / sum)];
+          }
+          this.x = [0, 1, 2, 3].map((k) => this.mu[0] * mCv.x[k] + this.mu[1] * mMan.x[k]);
+        }
+      };
+    }
+
+    const sandbox = {
+      accumSec: 0,
+      simTime: 0,
+      stepCount: 0,
+      truePos: { x: 2400, y: 4200 },
+      trueVel: { vx: 82, vy: 28 },
+      waypoints: [],
+      sensors: [],
+      battery: { x: 5000, y: 1800, speed: 260, range: 8500 },
+      stdKf: null,
+      imm: null,
+      stdSqSum: 0,
+      immSqSum: 0,
+      immMaxErr: 0,
+      rejectedTotal: 0,
+      data: null,
+
+      reset(withPreset) {
+        const baseSensors = state.recordedData?.sensors || FALLBACK_DATA.sensors;
+        this.sensors = baseSensors.map((s) => ({ ...s, active: true }));
+        this.battery = { ...(state.recordedData?.battery || { x: 5000, y: 1800, speed: 260, range: 8500 }) };
+        this.accumSec = 0;
+        this.simTime = 0;
+        this.stepCount = 0;
+        this.stdSqSum = 0;
+        this.immSqSum = 0;
+        this.immMaxErr = 0;
+        this.rejectedTotal = 0;
+        this.stdKf = makeKf4(0.8);
+        this.imm = makeImmTracker();
+
+        if (withPreset) {
+          this.truePos = { x: 1800, y: 3200 };
+          this.trueVel = { vx: 55, vy: 72 };
+          this.waypoints = [
+            { x: 3300, y: 6900 },
+            { x: 5600, y: 3500 },
+            { x: 7600, y: 7400 },
+            { x: 4400, y: 5100 }
+          ];
+        } else {
+          this.truePos = { x: 2400, y: 4200 };
+          this.trueVel = { vx: 82, vy: 28 };
+          this.waypoints = [];
+        }
+
+        this.data = {
+          field: { width: 10000, height: 10000, dt: 0.5, totalSteps: 0, validationGateMeters: 150, faultTimeSeconds: -1 },
+          targets: [{ id: 1, type: "LOW_ALT_UAV", initialPosition: { ...this.truePos }, initialVelocity: { ...this.trueVel } }],
+          sensors: this.sensors,
+          battery: this.battery,
+          summary: {
+            totalSteps: 0,
+            rejectedFalseAlarms: 0,
+            targets: [{
+              id: 1, type: "LOW_ALT_UAV", stdKfRmse: 0, immRmse: 0, immMaxError: 0,
+              maneuverStdKfRmse: 0, maneuverImmRmse: 0, overallImmImprovementPct: 0, maneuverImmImprovementPct: 0
+            }]
+          },
+          frames: []
+        };
+
+        this.stepSim(0.5);
+        if (state.mode === "sandbox") {
+          state.data = this.data;
+          state.playhead = Math.max(0, this.data.frames.length - 1);
+          gdopCache.key = "";
+          updateTelemetry();
+        }
+      },
+
+      addWaypoint(wx, wy) {
+        this.waypoints.push({ x: wx, y: wy });
+        drawTacticalMap();
+      },
+
+      toggleSensor(id) {
+        const s = this.sensors.find((item) => item.id === id);
+        if (!s) return;
+        s.active = !s.active;
+        gdopCache.key = "";
+        const activeIds = this.sensors.filter((x) => x.active).map((x) => x.id);
+        const cur = this.data.frames[this.data.frames.length - 1];
+        if (cur) {
+          cur.activeSensorIds = activeIds;
+          const tr = cur.tracks[0];
+          if (activeIds.length < 4) {
+            tr.highConfidence = false;
+            tr.status = "DEGRADED / NO_LOCK";
+            tr.active_mode = "DEGRADED";
+            tr.gdopMeters = 99.9;
+          } else {
+            const g = computePointGdop(this.sensors.filter((x) => x.active), this.truePos.x, this.truePos.y);
+            tr.gdopMeters = g.valid ? g.gdop : 99.9;
+            tr.highConfidence = g.valid && g.gdop <= 10.0;
+            tr.status = tr.highConfidence ? "KİLİTLENDİ" : "DÜŞÜK GÜVEN";
+            tr.active_mode = tr.imm_mu_maneuver > 0.55 ? "MANEVRA" : "DUZ_UCUS";
+          }
+        }
+        updateTelemetry();
+      },
+
+      repairAllSensors() {
+        this.sensors.forEach((s) => { s.active = true; });
+        gdopCache.key = "";
+        const cur = this.data.frames[this.data.frames.length - 1];
+        if (cur) {
+          cur.activeSensorIds = this.sensors.map((x) => x.id);
+          const tr = cur.tracks[0];
+          const g = computePointGdop(this.sensors, this.truePos.x, this.truePos.y);
+          tr.gdopMeters = g.valid ? g.gdop : 4.0;
+          tr.highConfidence = true;
+          tr.status = "KİLİTLENDİ";
+          tr.active_mode = tr.imm_mu_maneuver > 0.55 ? "MANEVRA" : "DUZ_UCUS";
+        }
+        updateTelemetry();
+      },
+
+      injectClutter(wx, wy) {
+        const cur = this.data.frames[this.data.frames.length - 1];
+        if (!cur) return;
+        const predPos = cur.tracks[0].immPos;
+        let cx = wx, cy = wy;
+        if (cx === undefined || cy === undefined) {
+          for (let k = 0; k < 24; k++) {
+            const rx = 1200 + Math.random() * 7600;
+            const ry = 1200 + Math.random() * 7600;
+            if (Math.hypot(rx - predPos.x, ry - predPos.y) > 550) {
+              cx = rx; cy = ry; break;
+            }
+          }
+          if (cx === undefined) { cx = 8200; cy = 8200; }
+        }
+        const dist = Math.hypot(cx - predPos.x, cy - predPos.y);
+        if (dist > 150.0) {
+          this.rejectedTotal += 1;
+          this.data.summary.rejectedFalseAlarms = this.rejectedTotal;
+          cur.rejectedSignals.push({
+            x: cx,
+            y: cy,
+            nearestTrackDistance: dist,
+            status: "REDDEDİLEN_SAHTE_SINYAL",
+            classified_type: "ARTILLERY_CLUTTER",
+            classification_confidence: 96.5,
+            threat_level: "DÜŞÜK"
+          });
+          updateTelemetry();
+        }
+      },
+
+      stepSim(dt) {
+        this.simTime += dt;
+        this.stepCount += 1;
+
+        // Steer toward waypoints if present
+        const speed = 92.0;
+        if (this.waypoints.length > 0) {
+          const wp = this.waypoints[0];
+          const dx = wp.x - this.truePos.x;
+          const dy = wp.y - this.truePos.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 85.0) {
+            this.waypoints.shift();
+          } else {
+            const curAng = Math.atan2(this.trueVel.vy, this.trueVel.vx);
+            const tgtAng = Math.atan2(dy, dx);
+            let diff = tgtAng - curAng;
+            while (diff > Math.PI) diff -= 2 * Math.PI;
+            while (diff < -Math.PI) diff += 2 * Math.PI;
+            const maxTurn = (65.0 * Math.PI / 180.0) * dt;
+            const stepAng = curAng + Math.max(-maxTurn, Math.min(maxTurn, diff));
+            this.trueVel = { vx: Math.cos(stepAng) * speed, vy: Math.sin(stepAng) * speed };
+          }
+        } else {
+          const sp = Math.hypot(this.trueVel.vx, this.trueVel.vy) || speed;
+          this.trueVel = { vx: (this.trueVel.vx / sp) * speed, vy: (this.trueVel.vy / sp) * speed };
+          if (this.truePos.x < 850 && this.trueVel.vx < 0) this.trueVel.vx *= -1;
+          if (this.truePos.x > 9150 && this.trueVel.vx > 0) this.trueVel.vx *= -1;
+          if (this.truePos.y < 850 && this.trueVel.vy < 0) this.trueVel.vy *= -1;
+          if (this.truePos.y > 9150 && this.trueVel.vy > 0) this.trueVel.vy *= -1;
+        }
+
+        this.truePos = {
+          x: Math.max(200, Math.min(9800, this.truePos.x + this.trueVel.vx * dt)),
+          y: Math.max(200, Math.min(9800, this.truePos.y + this.trueVel.vy * dt))
+        };
+
+        const activeSensors = this.sensors.filter((s) => s.active);
+        const activeIds = activeSensors.map((s) => s.id);
+        const gdopRes = computePointGdop(activeSensors, this.truePos.x, this.truePos.y);
+
+        this.stdKf.predict(dt);
+        this.imm.predict(dt);
+
+        let rawPos, highConf, lockStatus, activeMode;
+        if (gdopRes.valid) {
+          const sigma = Math.min(35.0, Math.max(2.0, gdopRes.gdop));
+          rawPos = {
+            x: this.truePos.x + gaussianRand() * sigma,
+            y: this.truePos.y + gaussianRand() * sigma
+          };
+          this.stdKf.updateWithLikelihood(rawPos, sigma);
+          this.imm.update(rawPos, sigma);
+          highConf = gdopRes.gdop <= 10.0;
+          lockStatus = highConf ? "KİLİTLENDİ" : "DÜŞÜK GÜVEN";
+          activeMode = this.imm.mu[1] > 0.55 ? "MANEVRA" : "DUZ_UCUS";
+        } else {
+          rawPos = { x: this.imm.x[0], y: this.imm.x[1] };
+          highConf = false;
+          lockStatus = "DEGRADED / NO_LOCK";
+          activeMode = "DEGRADED";
+        }
+
+        const stdPos = { x: this.stdKf.x[0], y: this.stdKf.x[1] };
+        const immPos = { x: this.imm.x[0], y: this.imm.x[1] };
+        const immVel = { vx: this.imm.x[2], vy: this.imm.x[3] };
+        const rawErr = Math.hypot(this.truePos.x - rawPos.x, this.truePos.y - rawPos.y);
+        const stdErr = Math.hypot(this.truePos.x - stdPos.x, this.truePos.y - stdPos.y);
+        const immErr = Math.hypot(this.truePos.x - immPos.x, this.truePos.y - immPos.y);
+
+        this.stdSqSum += stdErr * stdErr;
+        this.immSqSum += immErr * immErr;
+        this.immMaxErr = Math.max(this.immMaxErr, immErr);
+
+        const stdRmse = Math.sqrt(this.stdSqSum / this.stepCount);
+        const immRmse = Math.sqrt(this.immSqSum / this.stepCount);
+        const impPct = stdRmse > 1e-6 ? ((stdRmse - immRmse) / stdRmse) * 100.0 : 0.0;
+        const speedNorm = Math.hypot(immVel.vx, immVel.vy);
+        const fc = solveSandboxIntercept(immPos, immVel, this.battery);
+
+        this.data.summary.totalSteps = this.stepCount;
+        this.data.summary.rejectedFalseAlarms = this.rejectedTotal;
+        const s0 = this.data.summary.targets[0];
+        s0.stdKfRmse = stdRmse;
+        s0.immRmse = immRmse;
+        s0.immMaxError = this.immMaxErr;
+        s0.maneuverStdKfRmse = stdRmse;
+        s0.maneuverImmRmse = immRmse;
+        s0.overallImmImprovementPct = impPct;
+        s0.maneuverImmImprovementPct = impPct;
+
+        this.data.frames.push({
+          t: this.simTime,
+          primaryTargetId: 1,
+          activeSensorIds: activeIds,
+          events: activeIds.length < 4 ? ["LOW_SENSOR_COUNT"] : [],
+          tracks: [{
+            id: 1,
+            type: "LOW_ALT_UAV",
+            truePos: { ...this.truePos },
+            rawPos,
+            stdKfPos: stdPos,
+            immPos,
+            immVel,
+            rawError: rawErr,
+            stdKfError: stdErr,
+            immError: immErr,
+            imm_mu_cv: this.imm.mu[0],
+            imm_mu_maneuver: this.imm.mu[1],
+            active_mode: activeMode,
+            acousticEnergy: 0.86,
+            seismicEnergy: 0.14,
+            classified_type: "LOW_ALT_UAV",
+            classification_confidence: this.stepCount < 2 ? 89.0 : 99.4,
+            threat_level: "YÜKSEK",
+            classification_rationale: this.stepCount < 2
+              ? "Yüksek akustik (%86) + hız bekleniyor"
+              : `Yüksek akustik (%86) + ${speedNorm.toFixed(1)} m/s hız${this.imm.mu[1] > 0.55 ? " + aktif manevra" : ""}`,
+            iterations: gdopRes.valid ? 5 : 0,
+            gdopMeters: gdopRes.valid ? gdopRes.gdop : 99.9,
+            highConfidence: highConf,
+            status: lockStatus,
+            intercept: fc
+          }],
+          rejectedSignals: []
+        });
+
+        if (this.data.frames.length > 80) {
+          this.data.frames.shift();
+        }
+      }
+    };
+
+    function setMode(nextMode) {
+      state.mode = nextMode;
+      const isSandbox = nextMode === "sandbox";
+      ui.modePlaybackBtn.classList.toggle("active", !isSandbox);
+      ui.modeSandboxBtn.classList.toggle("active", isSandbox);
+      ui.sandboxBar.classList.toggle("visible", isSandbox);
+      gdopCache.key = "";
+
+      if (isSandbox) {
+        if (!sandbox.data) sandbox.reset(false);
+        state.data = sandbox.data;
+        state.playhead = Math.max(0, sandbox.data.frames.length - 1);
+        state.playing = true;
+        ui.playPauseBtn.textContent = "⏸ DURAKLAT";
+        ui.badge.textContent = "CANLI SANDBOX AKTİF";
+        ui.badge.classList.add("live");
+        ui.timelineSlider.disabled = true;
+        ui.prevBtn.disabled = true;
+        ui.nextBtn.disabled = true;
+        updateTelemetry();
+      } else {
+        ui.timelineSlider.disabled = false;
+        ui.prevBtn.disabled = false;
+        ui.nextBtn.disabled = false;
+        state.data = state.recordedData || FALLBACK_DATA;
+        state.playhead = 0;
+        ui.timelineSlider.max = Math.max(0, state.data.frames.length - 1);
+        ui.timelineSlider.value = 0;
+        ui.badge.textContent = state.recordedLabel;
+        ui.badge.classList.toggle("live", state.recordedIsLive);
+        updateTelemetry();
+      }
+    }
+
+    ui.modePlaybackBtn.addEventListener("click", () => setMode("playback"));
+    ui.modeSandboxBtn.addEventListener("click", () => setMode("sandbox"));
+    ui.sbxPresetBtn.addEventListener("click", () => {
+      if (state.mode !== "sandbox") setMode("sandbox");
+      sandbox.reset(true);
+    });
+    ui.sbxClutterBtn.addEventListener("click", () => {
+      if (state.mode !== "sandbox") return;
+      sandbox.injectClutter();
+    });
+    ui.sbxRepairBtn.addEventListener("click", () => {
+      if (state.mode !== "sandbox") return;
+      sandbox.repairAllSensors();
+    });
+    ui.sbxClearBtn.addEventListener("click", () => {
+      if (state.mode !== "sandbox") return;
+      sandbox.reset(false);
+    });
+
+    function tick(nowMs) {
+      const dtSec = Math.min(0.1, (nowMs - state.lastTickMs) / 1000);
+      state.lastTickMs = nowMs;
+      state.waveClock += dtSec * Math.max(0.6, state.speed * 0.8);
+
+      if (state.mode === "sandbox") {
+        if (state.playing && sandbox.data) {
+          sandbox.accumSec += dtSec * state.speed;
+          const stepDt = 0.5;
+          if (sandbox.accumSec >= stepDt) {
+            sandbox.accumSec -= stepDt;
+            sandbox.stepSim(stepDt);
+            state.playhead = Math.max(0, sandbox.data.frames.length - 1);
+            updateTelemetry();
+          }
+        }
+      } else if (state.playing && state.data && state.data.frames.length > 1) {
+        const frameCount = state.data.frames.length;
+        state.playhead += dtSec * state.speed;
+        if (state.playhead >= frameCount) {
+          state.playhead = 0;
+        }
+        ui.timelineSlider.value = Math.min(frameCount - 1, Math.floor(state.playhead));
+        updateTelemetry();
+      }
+
+      drawTacticalMap();
+      requestAnimationFrame(tick);
+    }
+
+    loadInitialData();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

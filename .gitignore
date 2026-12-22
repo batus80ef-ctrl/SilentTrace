@@ -1,0 +1,23 @@
+# Build outputs & executables
+build/
+cmake-build-*/
+out/
+*.exe
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+*.dll
+
+# IDE & OS files
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Environment / secrets
+.env
+.env.*
+*.log
